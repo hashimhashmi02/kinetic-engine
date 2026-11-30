@@ -1,6 +1,7 @@
 //! The editor: a viewport on the scene, its timeline and an inspector.
 
 mod app;
+mod camera;
 mod editor;
 mod icons;
 mod inspector;

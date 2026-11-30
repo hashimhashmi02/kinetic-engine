@@ -5,8 +5,9 @@ use std::time::{Duration, Instant};
 
 use kinetic_core::color::palette;
 use kinetic_core::{DVec2, NodeId, Timeline};
-use kinetic_render::{Frame, MeshCache};
+use kinetic_render::{bounds, pick, Frame, MeshCache};
 
+use crate::camera::Camera;
 use crate::icons::{self, Icon};
 use crate::inspector;
 use crate::tracks::{self, TrackView};
@@ -14,6 +15,10 @@ use crate::transport::{Transport, SPEEDS, STEP_FPS};
 
 /// How long the "reloaded" note stays on screen.
 const TOAST: Duration = Duration::from_secs(2);
+/// How close a click must come to a shape to pick it, in points.
+const PICK_SLOP: f64 = 4.0;
+/// The colour of the selection outline.
+const SELECTION: egui::Color32 = egui::Color32::from_rgb(242, 160, 61);
 
 /// What the scene's builder last reported.
 #[derive(Debug, Clone, PartialEq)]
@@ -49,6 +54,8 @@ pub(crate) struct Editor {
     pub tracks: TrackView,
     /// The node picked in the viewport or the track view.
     pub selected: Option<NodeId>,
+    /// What part of the scene the viewport shows.
+    pub camera: Camera,
     /// Where the viewport was laid out in the last frame, in points.
     pub viewport: egui::Rect,
 }
@@ -63,6 +70,7 @@ impl Editor {
             status,
             tracks: TrackView::default(),
             selected: None,
+            camera: Camera::default(),
             viewport: egui::Rect::NOTHING,
         }
     }
@@ -77,23 +85,33 @@ impl Editor {
     /// fitted inside it without stretching, with more of the scene around it when the shapes
     /// differ. Before any timeline has loaded, an empty stage.
     pub fn frame(&self, pixels: (u32, u32), meshes: &mut MeshCache) -> Frame {
-        let (w, h) = (f64::from(pixels.0.max(1)), f64::from(pixels.1.max(1)));
+        let rect = egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(pixels.0.max(1) as f32, pixels.1.max(1) as f32),
+        );
+        let projection = self.camera.project(rect, self.scene_size());
         let mut frame = match &self.timeline {
             Some(timeline) => {
                 let state = timeline.evaluate(self.transport.time);
-                let pixels_per_unit = (w / state.size.x).min(h / state.size.y).max(1e-6);
-                // Flatten curves to a quarter of a pixel at the viewport's size.
-                meshes.frame(&state, 0.25 / pixels_per_unit)
+                // Flatten curves to a quarter of a pixel at the current zoom.
+                meshes.frame(&state, 0.25 / projection.per_unit)
             }
-            None => Frame {
-                background: palette::ink(),
-                size: DVec2::new(1280.0, 720.0),
-                items: Vec::new(),
-            },
+            None => {
+                Frame { background: palette::ink(), size: self.scene_size(), items: Vec::new() }
+            }
         };
-        let scale = (w / frame.size.x).min(h / frame.size.y);
-        frame.size = DVec2::new(w, h) / scale;
+        // The renderer shows a rectangle centred on the origin: move the scene so the
+        // camera's centre lands there.
+        frame.size = projection.visible();
+        for item in &mut frame.items {
+            item.offset -= self.camera.center;
+        }
         frame
+    }
+
+    /// The scene's own size in scene units; a 1280x720 stage before anything loads.
+    pub fn scene_size(&self) -> DVec2 {
+        self.timeline.as_ref().map_or(DVec2::new(1280.0, 720.0), |t| t.size)
     }
 
     /// Lays out the whole window. `scene` is the texture the scene was rendered into, if any;
@@ -225,12 +243,69 @@ impl Editor {
     }
 
     fn viewport_panel(&mut self, ui: &mut egui::Ui, scene: Option<egui::TextureId>) {
-        let (rect, _response) =
+        let (rect, response) =
             ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         self.viewport = rect;
         if let Some(texture) = scene {
             let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
             ui.painter().image(texture, rect, uv, egui::Color32::WHITE);
+        }
+        let projection = self.camera.project(rect, self.scene_size());
+        let Some(timeline) = &self.timeline else { return };
+        let state = timeline.evaluate(self.transport.time);
+
+        // A click selects the topmost shape under the pointer; a click on nothing clears.
+        if response.clicked() {
+            if let Some(p) = response.interact_pointer_pos() {
+                let point = projection.to_scene(p);
+                let slop = PICK_SLOP / projection.per_unit;
+                self.selected = pick(&state, point, slop, 0.5 / projection.per_unit);
+            }
+        }
+
+        // The selection's outline: its bounds, with a handle at each corner and its name.
+        if let Some(id) = self.selected {
+            let painter = ui.painter_at(rect);
+            match bounds(&state, id, 0.5 / projection.per_unit) {
+                Some((min, max)) => {
+                    let a = projection.to_screen(min);
+                    let b = projection.to_screen(max);
+                    let outline = egui::Rect::from_two_pos(a, b).expand(3.0);
+                    painter.rect_stroke(
+                        outline,
+                        0.0,
+                        egui::Stroke::new(1.5, SELECTION),
+                        egui::StrokeKind::Outside,
+                    );
+                    for corner in [
+                        outline.left_top(),
+                        outline.right_top(),
+                        outline.left_bottom(),
+                        outline.right_bottom(),
+                    ] {
+                        let handle = egui::Rect::from_center_size(corner, egui::vec2(6.0, 6.0));
+                        painter.rect_filled(handle, 1.0, SELECTION);
+                    }
+                    let name = tracks::node_name(id, &timeline.nodes[id.0 as usize].shape);
+                    painter.text(
+                        outline.left_top() + egui::vec2(0.0, -4.0),
+                        egui::Align2::LEFT_BOTTOM,
+                        name,
+                        egui::FontId::proportional(12.0),
+                        SELECTION,
+                    );
+                }
+                // Selected but drawing nothing right now (faded out, or scaled to zero).
+                None => {
+                    painter.text(
+                        rect.left_bottom() + egui::vec2(12.0, -12.0),
+                        egui::Align2::LEFT_BOTTOM,
+                        "The selected node draws nothing at the playhead",
+                        egui::FontId::proportional(12.0),
+                        SELECTION,
+                    );
+                }
+            }
         }
     }
 
@@ -505,5 +580,32 @@ pub(crate) mod tests {
         harness.key_press(egui::Key::Escape);
         harness.run();
         assert_eq!(harness.state().selected, None);
+    }
+
+    #[test]
+    fn clicking_a_shape_selects_it_and_clicking_nothing_clears() {
+        let mut harness = harness(Editor::new(Some(timeline()), Status::Ready));
+        harness.key_press(egui::Key::Space);
+        harness.run();
+        let editor = harness.state();
+        let projection = editor.camera.project(editor.viewport, editor.scene_size());
+        // The circle starts at (-300, 0).
+        let on_circle = projection.to_screen(DVec2::new(-300.0, 0.0));
+        click_at(&mut harness, on_circle);
+        assert_eq!(harness.state().selected, Some(NodeId(0)));
+        harness.get_by_label("#0 Circle");
+        let empty = projection.to_screen(DVec2::new(300.0, 250.0));
+        click_at(&mut harness, empty);
+        assert_eq!(harness.state().selected, None);
+    }
+
+    #[test]
+    fn the_frame_follows_the_camera() {
+        let mut editor = Editor::new(Some(timeline()), Status::Ready);
+        editor.camera = Camera { center: DVec2::new(-300.0, 0.0), zoom: 2.0 };
+        let frame = editor.frame((1280, 720), &mut MeshCache::new());
+        assert_eq!(frame.size, DVec2::new(640.0, 360.0));
+        // The circle at (-300, 0) is now in the middle of the view.
+        assert_eq!(frame.items[0].offset, DVec2::ZERO);
     }
 }
