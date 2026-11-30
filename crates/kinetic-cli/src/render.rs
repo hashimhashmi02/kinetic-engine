@@ -6,8 +6,7 @@ use std::time::{Duration, Instant};
 
 use kinetic_core::Timeline;
 use kinetic_export::{
-    ffmpeg_program, progress_line, AdapterChoice, Encoder, Export, ExportError, FrameTime, Frames,
-    Gpu, PngSequence, VideoSettings,
+    progress_line, AdapterChoice, Export, Frames, Gpu, Target, VideoSettings, Writer,
 };
 use kinetic_reload::{load, SceneCrate};
 
@@ -28,20 +27,11 @@ KINETIC_ADAPTER=software renders on the CPU; KINETIC_FFMPEG picks the ffmpeg pro
 const DEFAULT_FPS: f64 = 60.0;
 const DEFAULT_CRF: u8 = 16;
 
-/// Where the frames go.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Output {
-    /// One video file, encoded by ffmpeg with this crf.
-    Video { path: PathBuf, crf: u8 },
-    /// A folder of numbered PNG files.
-    Frames(PathBuf),
-}
-
 /// What `kinetic render` was asked to do.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderArgs {
     pub scene: PathBuf,
-    pub output: Output,
+    pub output: Target,
     pub fps: f64,
     pub size: Option<(u32, u32)>,
     pub range: Option<(f64, f64)>,
@@ -80,7 +70,7 @@ pub fn parse(args: &[&str]) -> Result<RenderArgs, String> {
         (None, Some(_)) if crf.is_some() => {
             return Err("--crf sets video quality; PNG frames are lossless".into())
         }
-        (None, Some(dir)) => Output::Frames(dir),
+        (None, Some(dir)) => Target::Frames(dir),
         (Some(path), None) => {
             if path.extension().is_none() {
                 return Err(format!(
@@ -92,7 +82,7 @@ pub fn parse(args: &[&str]) -> Result<RenderArgs, String> {
             if crf > 51 {
                 return Err(format!("--crf {crf} must be from 0 to 51"));
             }
-            Output::Video { path, crf }
+            Target::Video { path, crf }
         }
     };
     Ok(RenderArgs { scene, output, fps, size, range })
@@ -151,7 +141,7 @@ pub fn load_scene(dir: &Path) -> Result<Timeline, String> {
 pub fn run(args: &RenderArgs) -> Result<(), String> {
     // Check what can be checked before the scene build, which may take a while.
     Frames::new(0.0, args.fps).map_err(|e| e.to_string())?;
-    if let (Some((width, height)), Output::Video { crf, .. }) = (args.size, &args.output) {
+    if let (Some((width, height)), Target::Video { crf, .. }) = (args.size, &args.output) {
         VideoSettings { width, height, fps: args.fps, crf: *crf }
             .validate()
             .map_err(|e| e.to_string())?;
@@ -165,7 +155,8 @@ pub fn run(args: &RenderArgs) -> Result<(), String> {
     let (width, height) = args.size.unwrap_or_else(|| default_size(&timeline));
     let export = Export::new(&timeline, frames, width, height).map_err(|e| e.to_string())?;
     let gpu = Gpu::headless(AdapterChoice::from_env()).map_err(|e| e.to_string())?;
-    let mut sink = Sink::open(&args.output, width, height, args.fps)?;
+    let mut sink =
+        Writer::open(&args.output, width, height, args.fps).map_err(|e| e.to_string())?;
     eprintln!(
         "rendering {} frames at {width}x{height}, {} fps, on {}",
         frames.len(),
@@ -181,7 +172,8 @@ pub fn run(args: &RenderArgs) -> Result<(), String> {
     });
     progress.finish();
     rendered.map_err(|e| e.to_string())?;
-    let wrote = sink.finish().map_err(|e| e.to_string())?;
+    sink.finish().map_err(|e| e.to_string())?;
+    let wrote = args.output.path().display();
     eprintln!(
         "wrote {wrote}: {} frames ({:.2} s at {} fps) in {:.1} s",
         frames.len(),
@@ -231,53 +223,6 @@ impl Progress {
     }
 }
 
-/// The open output: a running encoder or a folder of PNG files.
-enum Sink {
-    Video(Encoder, PathBuf),
-    Frames(PngSequence, PathBuf),
-}
-
-impl Sink {
-    fn open(output: &Output, width: u32, height: u32, fps: f64) -> Result<Self, String> {
-        match output {
-            Output::Video { path, crf } => {
-                let settings = VideoSettings { width, height, fps, crf: *crf };
-                settings.validate().map_err(|e| e.to_string())?;
-                if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-                    std::fs::create_dir_all(dir)
-                        .map_err(|e| format!("could not create {}: {e}", dir.display()))?;
-                }
-                let encoder =
-                    Encoder::spawn(ffmpeg_program(), path, &settings).map_err(|e| e.to_string())?;
-                Ok(Self::Video(encoder, path.clone()))
-            }
-            Output::Frames(dir) => {
-                let sequence =
-                    PngSequence::create(dir, width, height).map_err(|e| e.to_string())?;
-                Ok(Self::Frames(sequence, dir.clone()))
-            }
-        }
-    }
-
-    fn write(&mut self, frame: FrameTime, rgba: &[u8]) -> Result<(), ExportError> {
-        match self {
-            Self::Video(encoder, _) => encoder.write_frame(rgba),
-            Self::Frames(sequence, _) => sequence.write_frame(frame, rgba),
-        }
-    }
-
-    /// Completes the output and says where it went.
-    fn finish(self) -> Result<String, ExportError> {
-        match self {
-            Self::Video(encoder, path) => {
-                encoder.finish()?;
-                Ok(path.display().to_string())
-            }
-            Self::Frames(_, dir) => Ok(dir.display().to_string()),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -294,7 +239,7 @@ mod tests {
     fn defaults_fill_in_what_is_not_given() {
         let args = ok("scenes/hello -o out/hello.mp4");
         assert_eq!(args.scene, PathBuf::from("scenes/hello"));
-        assert_eq!(args.output, Output::Video { path: "out/hello.mp4".into(), crf: 16 });
+        assert_eq!(args.output, Target::Video { path: "out/hello.mp4".into(), crf: 16 });
         assert_eq!((args.fps, args.size, args.range), (60.0, None, None));
     }
 
@@ -303,7 +248,7 @@ mod tests {
         let args =
             ok("--fps 30 scenes/text --size 1920x1080 --crf 20 --output a.mov --range 1.5..4");
         assert_eq!(args.scene, PathBuf::from("scenes/text"));
-        assert_eq!(args.output, Output::Video { path: "a.mov".into(), crf: 20 });
+        assert_eq!(args.output, Target::Video { path: "a.mov".into(), crf: 20 });
         assert_eq!(args.fps, 30.0);
         assert_eq!(args.size, Some((1920, 1080)));
         assert_eq!(args.range, Some((1.5, 4.0)));
@@ -312,7 +257,7 @@ mod tests {
     #[test]
     fn frames_go_to_a_folder() {
         let args = ok("scenes/hello --frames out/hello --size 333x201");
-        assert_eq!(args.output, Output::Frames("out/hello".into()));
+        assert_eq!(args.output, Target::Frames("out/hello".into()));
         assert_eq!(args.size, Some((333, 201)));
     }
 

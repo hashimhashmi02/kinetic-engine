@@ -9,6 +9,7 @@ mod frames;
 mod hash;
 mod progress;
 mod sequence;
+mod target;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -23,6 +24,7 @@ pub use hash::frame_hash;
 pub use kinetic_render::{wgpu, AdapterChoice, Gpu};
 pub use progress::progress_line;
 pub use sequence::{unpremultiply, PngSequence};
+pub use target::{Target, Writer};
 
 /// An export could not run or did not finish.
 #[derive(Debug)]
