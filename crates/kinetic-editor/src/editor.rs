@@ -8,6 +8,7 @@ use kinetic_core::{DVec2, NodeId, Timeline};
 use kinetic_render::{Frame, MeshCache};
 
 use crate::icons::{self, Icon};
+use crate::inspector;
 use crate::tracks::{self, TrackView};
 use crate::transport::{Transport, SPEEDS, STEP_FPS};
 
@@ -118,13 +119,14 @@ impl Editor {
     /// presses a focused button), and not while text is being typed.
     ///
     /// Space plays and pauses, the arrows step one frame (ten with Shift), Home and End
-    /// jump to the ends, L toggles looping, and [ and ] change the speed.
+    /// jump to the ends, L toggles looping, [ and ] change the speed, and Escape clears the
+    /// selection.
     fn shortcuts(&mut self, ctx: &egui::Context) {
         if ctx.egui_wants_keyboard_input() {
             return;
         }
         use egui::{Key, Modifiers};
-        let t = &mut self.transport;
+        let (t, selected) = (&mut self.transport, &mut self.selected);
         ctx.input_mut(|i| {
             if i.consume_key(Modifiers::NONE, Key::Space) {
                 t.toggle();
@@ -156,13 +158,14 @@ impl Editor {
             if i.consume_key(Modifiers::NONE, Key::CloseBracket) {
                 t.change_speed(true);
             }
+            if i.consume_key(Modifiers::NONE, Key::Escape) {
+                *selected = None;
+            }
         });
     }
 
     fn inspector(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Inspector");
-        ui.separator();
-        ui.weak("Click a shape in the viewport to inspect it.");
+        inspector::show(ui, self.timeline.as_ref(), self.selected, self.transport.time);
     }
 
     fn timeline_panel(&mut self, ui: &mut egui::Ui) {
@@ -209,7 +212,16 @@ impl Editor {
         });
         ui.separator();
         let selected = self.selected;
-        tracks::show(ui, &mut self.tracks, &mut self.transport, self.timeline.as_ref(), selected);
+        let picked = tracks::show(
+            ui,
+            &mut self.tracks,
+            &mut self.transport,
+            self.timeline.as_ref(),
+            selected,
+        );
+        if picked.is_some() {
+            self.selected = picked;
+        }
     }
 
     fn viewport_panel(&mut self, ui: &mut egui::Ui, scene: Option<egui::TextureId>) {
@@ -470,5 +482,28 @@ pub(crate) mod tests {
         harness.get_by_label("Loop").click();
         harness.run();
         assert!(!harness.state().transport.looping);
+    }
+
+    #[test]
+    fn a_row_label_selects_its_node_and_the_inspector_follows_the_playhead() {
+        let mut harness = harness(Editor::new(Some(timeline()), Status::Ready));
+        harness.key_press(egui::Key::Space);
+        harness.run();
+        harness.get_by_label(
+            "Click a shape in the viewport, or a row in the timeline, to inspect it.",
+        );
+        harness.get_by_label("#0 Circle · position").click();
+        harness.run();
+        assert_eq!(harness.state().selected, Some(NodeId(0)));
+        harness.get_by_label("#0 Circle");
+        harness.get_by_label("-300.00, 0.00");
+        harness.get_by_label("circle, radius 80.0");
+        // Half way through the slide the position reads the middle, and it is changing.
+        harness.state_mut().transport.seek(1.0);
+        harness.run();
+        harness.get_by_label("0.00, 0.00");
+        harness.key_press(egui::Key::Escape);
+        harness.run();
+        assert_eq!(harness.state().selected, None);
     }
 }

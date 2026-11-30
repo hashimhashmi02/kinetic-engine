@@ -3,6 +3,7 @@
 mod app;
 mod editor;
 mod icons;
+mod inspector;
 mod tracks;
 mod transport;
 mod viewport;

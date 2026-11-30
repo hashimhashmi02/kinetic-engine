@@ -138,7 +138,8 @@ fn property_colour(property: PropertyId) -> egui::Color32 {
     }
 }
 
-fn curve_name(curve: &Curve) -> String {
+/// The curve a segment follows, as a short name.
+pub(crate) fn curve_name(curve: &Curve) -> String {
     match curve {
         Curve::Ease(ease) => format!("{ease:?}"),
         Curve::Bezier(_) => "cubic bezier".into(),
@@ -147,14 +148,16 @@ fn curve_name(curve: &Curve) -> String {
 }
 
 /// Draws the ruler and the track rows into the rest of `ui`, and moves the playhead when
-/// the ruler or a lane is clicked or dragged. `selected` is highlighted.
+/// the ruler or a lane is clicked or dragged. `selected` is highlighted. Returns the node
+/// whose row label was clicked, if any.
 pub(crate) fn show(
     ui: &mut egui::Ui,
     view: &mut TrackView,
     transport: &mut Transport,
     timeline: Option<&Timeline>,
     selected: Option<NodeId>,
-) {
+) -> Option<NodeId> {
+    let mut picked = None;
     let area = ui.available_rect_before_wrap();
     let lanes = egui::Rangef::new(area.left() + LABELS, area.right());
     if !view.fitted && lanes.span() > 0.0 && timeline.is_some() {
@@ -225,10 +228,18 @@ pub(crate) fn show(
                 node_name(track.node, &t.nodes[track.node.0 as usize].shape)
             });
             let label = format!("{name} · {}", property_name(track.property));
-            ui.put(
-                egui::Rect::from_min_size(row.min, egui::vec2(LABELS - 6.0, ROW)),
-                egui::Label::new(egui::RichText::new(label).small()).truncate(),
-            );
+            let clicked = ui
+                .put(
+                    egui::Rect::from_min_size(row.min, egui::vec2(LABELS - 6.0, ROW)),
+                    egui::Label::new(egui::RichText::new(label).small())
+                        .truncate()
+                        .sense(egui::Sense::click()),
+                )
+                .on_hover_text("Select this node")
+                .clicked();
+            if clicked {
+                picked = Some(track.node);
+            }
             let painter = ui.painter_at(lane);
             let colour = property_colour(track.property);
             for seg in &track.segments {
@@ -294,6 +305,7 @@ pub(crate) fn show(
             egui::Stroke::NONE,
         ));
     }
+    picked
 }
 
 #[cfg(test)]
