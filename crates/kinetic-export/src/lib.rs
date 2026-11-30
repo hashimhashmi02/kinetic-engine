@@ -40,6 +40,8 @@ pub enum ExportError {
     Ffmpeg(String),
     /// Rendering a frame failed.
     Render(RenderError),
+    /// The export was stopped before it finished.
+    Cancelled,
     /// Reading or writing a file failed.
     Io {
         /// The file or folder involved.
@@ -66,6 +68,7 @@ impl fmt::Display for ExportError {
             ),
             Self::Ffmpeg(why) => write!(f, "{why}"),
             Self::Render(error) => write!(f, "{error}"),
+            Self::Cancelled => write!(f, "the export was cancelled"),
             Self::Io { path, error } => write!(f, "{}: {error}", path.display()),
         }
     }
