@@ -11,6 +11,7 @@ use crate::camera::{Camera, Projection};
 use crate::export_dialog::ExportDialog;
 use crate::icons::{self, Icon};
 use crate::inspector;
+use crate::settings::Settings;
 use crate::tracks::{self, TrackView};
 use crate::transport::{Transport, SPEEDS, STEP_FPS};
 
@@ -64,6 +65,9 @@ pub(crate) struct Editor {
     pub guides: bool,
     /// The export dialog and the export it runs.
     pub export: ExportDialog,
+    /// The inspector's width and the timeline panel's height, in points, as last laid out.
+    pub inspector_width: f32,
+    pub timeline_height: f32,
     /// Where the viewport was laid out in the last frame, in points.
     pub viewport: egui::Rect,
 }
@@ -81,6 +85,8 @@ impl Editor {
             camera: Camera::default(),
             guides: false,
             export: ExportDialog::new("scene"),
+            inspector_width: 280.0,
+            timeline_height: 220.0,
             viewport: egui::Rect::NOTHING,
         }
     }
@@ -89,6 +95,20 @@ impl Editor {
     pub fn named(mut self, name: &str) -> Self {
         self.export = ExportDialog::new(name);
         self
+    }
+
+    /// Takes the panel sizes and guides from saved settings.
+    pub fn restore(&mut self, settings: &Settings) {
+        self.inspector_width = settings.inspector_width.unwrap_or(self.inspector_width);
+        self.timeline_height = settings.timeline_height.unwrap_or(self.timeline_height);
+        self.guides = settings.guides;
+    }
+
+    /// Puts the panel sizes and guides into `settings`, to be saved.
+    pub fn remember(&self, settings: &mut Settings) {
+        settings.inspector_width = Some(self.inspector_width);
+        settings.timeline_height = Some(self.timeline_height);
+        settings.guides = self.guides;
     }
 
     /// Whether something on screen changes by itself and needs frames even when paused.
@@ -140,16 +160,18 @@ impl Editor {
     /// the viewport's size, which [`Editor::viewport`] holds afterwards.
     pub fn ui(&mut self, ui: &mut egui::Ui, scene: Option<egui::TextureId>) {
         self.shortcuts(ui.ctx());
-        egui::Panel::right("inspector")
+        let inspector = egui::Panel::right("inspector")
             .resizable(true)
-            .default_size(280.0)
+            .default_size(self.inspector_width)
             .size_range(200.0..=560.0)
             .show(ui, |ui| self.inspector(ui));
-        egui::Panel::bottom("timeline")
+        self.inspector_width = inspector.response.rect.width();
+        let timeline = egui::Panel::bottom("timeline")
             .resizable(true)
-            .default_size(220.0)
+            .default_size(self.timeline_height)
             .size_range(120.0..=600.0)
             .show(ui, |ui| self.timeline_panel(ui));
+        self.timeline_height = timeline.response.rect.height();
         egui::CentralPanel::no_frame().show(ui, |ui| self.viewport_panel(ui, scene));
         self.status_overlay(ui.ctx());
         self.export.ui(ui.ctx(), self.timeline.as_ref(), self.transport.time);
@@ -849,5 +871,28 @@ pub(crate) mod tests {
         harness.get_by_label("Start export").click();
         harness.run();
         assert!(harness.state().export.job.is_none(), "a disabled button starts nothing");
+    }
+
+    #[test]
+    fn panel_sizes_and_guides_come_back_from_settings() {
+        let saved = Settings {
+            inspector_width: Some(400.0),
+            timeline_height: Some(300.0),
+            guides: true,
+            ..Settings::default()
+        };
+        let mut editor = Editor::new(Some(timeline()), Status::Ready);
+        editor.restore(&saved);
+        let harness = harness(editor);
+        let editor = harness.state();
+        assert!((editor.inspector_width - 400.0).abs() < 1.0, "{}", editor.inspector_width);
+        assert!((editor.timeline_height - 300.0).abs() < 1.0, "{}", editor.timeline_height);
+        assert!(editor.guides);
+        let mut again = Settings::default();
+        editor.remember(&mut again);
+        assert_eq!(
+            (again.inspector_width, again.timeline_height, again.guides),
+            (Some(editor.inspector_width), Some(editor.timeline_height), true)
+        );
     }
 }

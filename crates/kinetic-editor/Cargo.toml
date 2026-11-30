@@ -19,6 +19,8 @@ kinetic-export = { version = "0.0.0", path = "../kinetic-export" }
 kinetic-reload = { version = "0.0.0", path = "../kinetic-reload" }
 kinetic-render = { version = "0.0.0", path = "../kinetic-render" }
 pollster = "1.0.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
 winit = "0.30.13"
 
 [dev-dependencies]

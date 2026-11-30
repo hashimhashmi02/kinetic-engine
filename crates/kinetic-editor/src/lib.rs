@@ -7,6 +7,7 @@ mod export_dialog;
 mod export_job;
 mod icons;
 mod inspector;
+pub mod settings;
 mod tracks;
 mod transport;
 mod viewport;
@@ -14,6 +15,7 @@ mod viewport;
 use std::fmt;
 
 pub use app::{run, run_scene};
+pub use settings::last_scene;
 
 /// The preview window could not be opened or lost its graphics device.
 #[derive(Debug)]

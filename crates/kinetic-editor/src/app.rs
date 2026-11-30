@@ -1,7 +1,7 @@
 //! The editor window: winit events, the GPU, and egui drawn over the scene's texture. The
 //! editor itself (state and layout) lives in [`crate::editor`].
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -16,6 +16,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
 use crate::editor::{Editor, Status};
+use crate::settings::{Settings, WindowPlace};
 use crate::viewport::SceneTexture;
 use crate::EditorError;
 
@@ -35,6 +36,8 @@ struct App {
     instance: wgpu::Instance,
     title: String,
     editor: Editor,
+    /// Loaded at start, saved when the window closes.
+    settings: Settings,
     view: Option<View>,
     error: Option<EditorError>,
     /// Kept alive so the scene keeps being watched; dropped when the window closes.
@@ -46,12 +49,30 @@ impl View {
         event_loop: &ActiveEventLoop,
         instance: &wgpu::Instance,
         title: &str,
+        place: Option<WindowPlace>,
     ) -> Result<Self, EditorError> {
         let mut attributes = Window::default_attributes().with_title(title);
-        // 80% of the screen, centred. A fixed logical size could fill a scaled laptop
-        // screen entirely and push the title bar, with its minimize button, off screen.
-        match event_loop.primary_monitor() {
-            Some(monitor) => {
+        // Where it was last time, if that is still on a screen. Otherwise 80% of the
+        // screen, centred: a fixed logical size could fill a scaled laptop screen entirely
+        // and push the title bar, with its minimize button, off screen.
+        let on_screen = |p: &WindowPlace| {
+            let (x, y) = (p.x + 40, p.y + 20);
+            event_loop.available_monitors().any(|m| {
+                let (at, size) = (m.position(), m.size());
+                x >= at.x
+                    && y >= at.y
+                    && x < at.x + size.width as i32
+                    && y < at.y + size.height as i32
+            })
+        };
+        match (place.filter(on_screen), event_loop.primary_monitor()) {
+            (Some(p), _) => {
+                attributes = attributes
+                    .with_inner_size(PhysicalSize::new(p.width.max(320), p.height.max(240)))
+                    .with_position(PhysicalPosition::new(p.x, p.y))
+                    .with_maximized(p.maximized);
+            }
+            (None, Some(monitor)) => {
                 let (screen, origin) = (monitor.size(), monitor.position());
                 let size = PhysicalSize::new(
                     (f64::from(screen.width) * 0.8) as u32,
@@ -62,7 +83,9 @@ impl View {
                 attributes =
                     attributes.with_inner_size(size).with_position(PhysicalPosition::new(x, y));
             }
-            None => attributes = attributes.with_inner_size(LogicalSize::new(1280.0, 800.0)),
+            (None, None) => {
+                attributes = attributes.with_inner_size(LogicalSize::new(1280.0, 800.0))
+            }
         }
         let window = Arc::new(
             event_loop.create_window(attributes).map_err(|e| EditorError::Window(e.to_string()))?,
@@ -106,7 +129,7 @@ impl View {
 impl ApplicationHandler<ReloadEvent> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.view.is_none() {
-            match View::new(event_loop, &self.instance, &self.title) {
+            match View::new(event_loop, &self.instance, &self.title, self.settings.window) {
                 Ok(view) => self.view = Some(view),
                 Err(error) => {
                     self.error = Some(error);
@@ -120,7 +143,21 @@ impl ApplicationHandler<ReloadEvent> for App {
         let Some(view) = self.view.as_mut() else { return };
         let response = view.egui.on_window_event(&view.window, &event);
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::CloseRequested => {
+                self.editor.remember(&mut self.settings);
+                let size = view.window.inner_size();
+                if let Ok(at) = view.window.outer_position() {
+                    self.settings.window = Some(WindowPlace {
+                        x: at.x,
+                        y: at.y,
+                        width: size.width,
+                        height: size.height,
+                        maximized: view.window.is_maximized(),
+                    });
+                }
+                self.settings.save();
+                event_loop.exit();
+            }
             WindowEvent::Resized(size) => {
                 view.config.width = size.width.max(1);
                 view.config.height = size.height.max(1);
@@ -266,10 +303,14 @@ fn instance(event_loop: &EventLoop<ReloadEvent>) -> wgpu::Instance {
 /// Opens an editor window playing `timeline` on a loop and runs until it is closed.
 pub fn run(timeline: Timeline) -> Result<(), EditorError> {
     let event_loop = event_loop()?;
+    let settings = Settings::load();
+    let mut editor = Editor::new(Some(timeline), Status::Ready);
+    editor.restore(&settings);
     let app = App {
         instance: instance(&event_loop),
         title: "Kinetic".into(),
-        editor: Editor::new(Some(timeline), Status::Ready),
+        editor,
+        settings,
         view: None,
         error: None,
         _reloader: None,
@@ -295,10 +336,20 @@ pub fn run_scene(dir: &Path) -> Result<(), EditorError> {
         .ok()
         .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .unwrap_or_else(|| dir.display().to_string());
+    // Remember this scene, so `kinetic preview` alone opens it next time.
+    let mut settings = Settings::load();
+    settings.last_scene = dir.canonicalize().ok().map(|p| {
+        let text = p.to_string_lossy();
+        PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
+    });
+    settings.save();
+    let mut editor = Editor::new(None, Status::Building).named(&name);
+    editor.restore(&settings);
     let app = App {
         instance: instance(&event_loop),
         title: format!("Kinetic: {name}"),
-        editor: Editor::new(None, Status::Building).named(&name),
+        editor,
+        settings,
         view: None,
         error: None,
         _reloader: Some(reloader),
