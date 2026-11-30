@@ -12,7 +12,8 @@ const USAGE: &str = "usage: kinetic <command>
 commands:
   doctor                check ffmpeg, the GPU and the Rust toolchain
   new <scene-dir>       create a scene crate
-  preview <scene-dir>   open a scene crate and reload it on every save
+  preview [scene-dir]   open a scene crate and reload it on every save; without a
+                        folder, reopen the last one
   render <scene-dir>    export a scene crate to a video; see kinetic render --help
   version               print the version";
 
@@ -47,10 +48,23 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        ["preview"] => {
-            eprintln!("kinetic: preview needs a scene directory, for example: kinetic preview scenes/hello");
-            ExitCode::FAILURE
-        }
+        ["preview"] => match kinetic_editor::last_scene() {
+            // No folder given: open the scene opened last time.
+            Some(dir) => match kinetic_editor::run_scene(&dir) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("kinetic: {error}");
+                    ExitCode::FAILURE
+                }
+            },
+            None => {
+                eprintln!(
+                    "kinetic: preview needs a scene directory, for example: kinetic preview \
+                     scenes/hello (with none given it reopens the last scene, but there is none)"
+                );
+                ExitCode::FAILURE
+            }
+        },
         ["doctor"] => {
             let (text, healthy) = doctor::report(&doctor::checks());
             println!("{text}");
