@@ -137,6 +137,19 @@ Built in M3. A scene is a crate whose library is a `cdylib` (plus `rlib`, so its
 - **Measured:** first build of `scenes/hello` about 22 s (compiling dependencies), then 0.3 to 0.7 s from save to new timeline.
 - `kinetic new <dir>` writes a starter scene crate: a relative path dependency when inside a checkout of this repository (joining the workspace under `scenes/`), otherwise a git dependency and its own `[workspace]`.
 
+## Editor
+
+- **Shape.** `Editor` holds everything the editor shows (timeline, transport, selection, camera, track view, export dialog) and lays out the window with egui; it knows nothing about winit or the GPU, so `egui_kittest` drives it in tests with real pointer and key events. `app.rs` is the winit and wgpu shell around it.
+- **Layout.** The viewport fills the middle, the inspector sits on the right and the timeline panel along the bottom; both panels are resizable. The editor always uses egui's dark theme.
+- **Viewport.** The scene renders into its own texture at the viewport's size in pixels, which egui shows as an image. The renderer writes it through an sRGB view (linear blending, sRGB bytes) and egui samples the same bytes through a plain `Rgba8Unorm` view, because egui treats texture samples as already gamma-encoded.
+- **Camera.** A centre and a zoom, where zoom 1 fits the scene's rectangle in the viewport. The renderer always shows a rectangle centred on the origin, so the camera is applied by sizing that rectangle and shifting every item by the camera's centre. Curves are flattened to a quarter of a pixel at the current zoom. The wheel or a pinch zooms about the pointer (5% to 5000%), dragging moves the view, F fits. Outside the frame is dimmed; G draws the action-safe (93%) and title-safe (90%) areas.
+- **Selection.** `kinetic_render::pick` returns the topmost node whose fill or outline contains a point, or failing that the topmost within 4 points, and `bounds` the rectangle around what a node draws; both use the same list of drawn parts as rendering. The selected node gets an outline with handles and its name; Escape clears it.
+- **Timeline.** One row per track under a ruler. Segments are bars coloured by property, instant changes diamonds, and hovering names the curve. Clicking or dragging the ruler or a lane scrubs (and pauses); a row's label selects its node. Ctrl and the wheel zoom about the pointer, a sideways scroll pans, Fit shows everything.
+- **Transport.** Play, pause, loop or stop at the end, speed from 0.1x to 4x, and frame steps at 60 fps computed from frame indices, so a step lands on a frame an export at 60 fps renders. Shortcuts: Space, Left and Right (Shift for ten frames), Home, End, L, [ and ], F, G, Escape, Ctrl+E. They are taken before widgets see the keys, and not while a text field has focus.
+- **Inspector.** The selected node's properties evaluated at the playhead, colours as sRGB hex with a swatch, a dot on properties changing now and a ring on those animated at other times, and the node's segments.
+- **Export dialog.** Format, path, size with presets, frame rate, quality and range, checked before starting. The export runs on its own thread with its own headless GPU device, through `kinetic_export::{Export, Target, Writer}` like `kinetic render`, and can be cancelled (a half-written video is removed). Closing the editor cancels it.
+- **Settings.** `editor.json` in the user's config folder (or `KINETIC_CONFIG_DIR`): window place and size, panel sizes, guides, and the last scene, which `kinetic preview` with no folder reopens. Written in one step on close; a missing or broken file means defaults.
+
 ## Export
 
 - `kinetic render <scene> -o out.mp4 [--fps 60] [--size 1920x1080] [--crf 16] [--range 1.5..4]`, or `--frames <dir>` for PNG files. The CLI builds and loads the scene crate the way the preview does, checks the settings before the build, then renders.
@@ -163,6 +176,12 @@ Built in M3. A scene is a crate whose library is a `cdylib` (plus `rlib`, so its
 
 Record choices here as they are made, newest first, one line each with the reason.
 
+- The editor depends on `kinetic-export` so its export dialog writes exactly what `kinetic render` writes; exports run on their own thread and GPU device so the editor stays responsive.
+- Frame stepping uses 60 fps, the default export rate, and computes times from frame indices, so stepping lands on exported frames.
+- The viewport camera's zoom 1 means "the scene fits"; panning and zooming change only what the viewport shows, never the scene or an export.
+- Picking tessellates the clicked frame's parts on the CPU instead of reading back an ID buffer: clicks are rare, and it reuses the exact geometry and draw order of rendering.
+- The editor's state and interface are separate from its window, so the interface is tested with egui_kittest instead of by hand.
+- Editor settings are a JSON file in the platform's config folder, not egui's own persistence, so the format is ours and survives egui upgrades.
 - A render includes the first frame at or after the timeline's end, so the final pose (a fade to zero, a settled spring) is always in the output; the clip runs up to one frame longer than the timeline.
 - An image whose shape differs from the scene's shows more of the scene around its rectangle instead of stretching it; scenes keep their proportions at any `--size`.
 - `kinetic-cli` depends on `kinetic-reload` directly to build and load scene crates for `render`; it is the top of the graph, so the edge points the usual way.
