@@ -8,6 +8,7 @@ mod cache;
 mod gpu;
 mod headless;
 mod lower;
+mod pick;
 mod renderer;
 
 use std::fmt;
@@ -18,6 +19,7 @@ use kinetic_vector::Mesh;
 pub use cache::MeshCache;
 pub use gpu::{AdapterChoice, Gpu};
 pub use headless::{padded_row_bytes, render_to_rgba, Offscreen};
+pub use pick::{bounds, pick};
 pub use renderer::{Renderer, SAMPLE_COUNT};
 pub use wgpu;
 
