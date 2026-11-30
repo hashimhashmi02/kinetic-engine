@@ -1,6 +1,6 @@
 //! Turning an evaluated scene into something drawable.
 
-use kinetic_core::{DVec2, FrameState, Shape};
+use kinetic_core::{DVec2, FrameState, LinearRgba, NodeState, Shape};
 use kinetic_vector::{fill, node_path, stroke, trim, Mesh, StrokeStyle};
 
 use crate::{Frame, Item};
@@ -25,30 +25,36 @@ pub(crate) fn tessellate(part: &Part, tolerance: f64) -> Option<Mesh> {
     mesh.ok().filter(|m| !m.is_empty())
 }
 
-/// Builds a frame from `state`, asking `mesh_for` for each part's mesh in draw order.
-pub(crate) fn lower(state: &FrameState, mut mesh_for: impl FnMut(&Part) -> Option<Mesh>) -> Frame {
-    let mut items = Vec::new();
+/// Every part of every visible node in draw order, with the node it belongs to and its
+/// colour (before the node's opacity is applied). Rendering and picking both go through
+/// this, so what can be clicked is exactly what is drawn.
+pub(crate) fn parts(state: &FrameState) -> Vec<(&NodeState, Part<'_>, LinearRgba)> {
+    let mut parts = Vec::new();
     for node in state.nodes.iter().filter(|node| node.props.opacity > 0.0) {
         let p = &node.props;
         let base = Part { shape: &node.shape, scale: p.scale, rotation: p.rotation, outline: None };
-        let mut push = |part: Part, color: kinetic_core::LinearRgba| {
-            if let Some(mesh) = mesh_for(&part) {
-                items.push(Item {
-                    mesh,
-                    color: color.with_opacity(p.opacity as f32),
-                    offset: p.position,
-                });
-            }
-        };
         if p.fill.a > 0.0 && !matches!(node.shape, Shape::Line { .. }) {
-            push(base, p.fill);
+            parts.push((node, base, p.fill));
         }
         let width = p.stroke_width * (p.scale.x * p.scale.y).abs().sqrt();
         if width > 0.0 && p.stroke.a > 0.0 {
             let style = StrokeStyle { width, cap: p.cap, join: p.join };
-            push(Part { outline: Some((style, p.trim)), ..base }, p.stroke);
+            parts.push((node, Part { outline: Some((style, p.trim)), ..base }, p.stroke));
         }
     }
+    parts
+}
+
+/// Builds a frame from `state`, asking `mesh_for` for each part's mesh in draw order.
+pub(crate) fn lower(state: &FrameState, mut mesh_for: impl FnMut(&Part) -> Option<Mesh>) -> Frame {
+    let items = parts(state)
+        .into_iter()
+        .filter_map(|(node, part, color)| {
+            let mesh = mesh_for(&part)?;
+            let color = color.with_opacity(node.props.opacity as f32);
+            Some(Item { mesh, color, offset: node.props.position })
+        })
+        .collect();
     Frame { background: state.background, size: state.size, items }
 }
 
