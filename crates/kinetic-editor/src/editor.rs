@@ -7,7 +7,7 @@ use kinetic_core::color::palette;
 use kinetic_core::{DVec2, NodeId, Timeline};
 use kinetic_render::{bounds, pick, Frame, MeshCache};
 
-use crate::camera::Camera;
+use crate::camera::{Camera, Projection};
 use crate::icons::{self, Icon};
 use crate::inspector;
 use crate::tracks::{self, TrackView};
@@ -17,6 +17,9 @@ use crate::transport::{Transport, SPEEDS, STEP_FPS};
 const TOAST: Duration = Duration::from_secs(2);
 /// How close a click must come to a shape to pick it, in points.
 const PICK_SLOP: f64 = 4.0;
+/// Share of the frame inside the action-safe and title-safe guides (SMPTE ST 2046-1).
+const ACTION_SAFE: f32 = 0.93;
+const TITLE_SAFE: f32 = 0.90;
 /// The colour of the selection outline.
 const SELECTION: egui::Color32 = egui::Color32::from_rgb(242, 160, 61);
 
@@ -56,6 +59,8 @@ pub(crate) struct Editor {
     pub selected: Option<NodeId>,
     /// What part of the scene the viewport shows.
     pub camera: Camera,
+    /// Whether the title-safe and action-safe guides are drawn.
+    pub guides: bool,
     /// Where the viewport was laid out in the last frame, in points.
     pub viewport: egui::Rect,
 }
@@ -71,6 +76,7 @@ impl Editor {
             tracks: TrackView::default(),
             selected: None,
             camera: Camera::default(),
+            guides: false,
             viewport: egui::Rect::NOTHING,
         }
     }
@@ -137,8 +143,8 @@ impl Editor {
     /// presses a focused button), and not while text is being typed.
     ///
     /// Space plays and pauses, the arrows step one frame (ten with Shift), Home and End
-    /// jump to the ends, L toggles looping, [ and ] change the speed, and Escape clears the
-    /// selection.
+    /// jump to the ends, L toggles looping, [ and ] change the speed, Escape clears the
+    /// selection, F fits the scene in the viewport and G toggles the safe-area guides.
     fn shortcuts(&mut self, ctx: &egui::Context) {
         if ctx.egui_wants_keyboard_input() {
             return;
@@ -178,6 +184,14 @@ impl Editor {
             }
             if i.consume_key(Modifiers::NONE, Key::Escape) {
                 *selected = None;
+            }
+        });
+        ctx.input_mut(|i| {
+            if i.consume_key(Modifiers::NONE, Key::F) {
+                self.camera.fit();
+            }
+            if i.consume_key(Modifiers::NONE, Key::G) {
+                self.guides = !self.guides;
             }
         });
     }
@@ -250,7 +264,21 @@ impl Editor {
             let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
             ui.painter().image(texture, rect, uv, egui::Color32::WHITE);
         }
+        // The wheel or a pinch zooms about the pointer; dragging moves the view.
+        if let Some(pointer) = response.hover_pos() {
+            let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
+            let factor = f64::from(pinch) * (f64::from(scroll) * 0.0015).exp();
+            if factor != 1.0 {
+                let anchor = self.camera.project(rect, self.scene_size()).to_scene(pointer);
+                self.camera.zoom_about(factor, anchor);
+            }
+        }
+        if response.dragged() {
+            let per_unit = self.camera.project(rect, self.scene_size()).per_unit;
+            self.camera.drag(response.drag_delta(), per_unit);
+        }
         let projection = self.camera.project(rect, self.scene_size());
+        self.stage_overlay(ui, rect, projection);
         let Some(timeline) = &self.timeline else { return };
         let state = timeline.evaluate(self.transport.time);
 
@@ -307,6 +335,81 @@ impl Editor {
                 }
             }
         }
+    }
+
+    /// Dims everything outside the scene's rectangle, draws the safe-area guides when they
+    /// are on, and shows the zoom, Fit and Guides controls in the top-right corner.
+    fn stage_overlay(&mut self, ui: &mut egui::Ui, rect: egui::Rect, projection: Projection) {
+        let painter = ui.painter_at(rect);
+        let half = self.scene_size() / 2.0;
+        let stage =
+            egui::Rect::from_two_pos(projection.to_screen(-half), projection.to_screen(half));
+        // Outside the frame: dimmed, so what an export will show is plain at any zoom.
+        let dim = egui::Color32::from_black_alpha(140);
+        for outside in [
+            egui::Rect::from_min_max(rect.min, egui::pos2(rect.max.x, stage.min.y)),
+            egui::Rect::from_min_max(egui::pos2(rect.min.x, stage.max.y), rect.max),
+            egui::Rect::from_min_max(
+                egui::pos2(rect.min.x, stage.min.y),
+                egui::pos2(stage.min.x, stage.max.y),
+            ),
+            egui::Rect::from_min_max(
+                egui::pos2(stage.max.x, stage.min.y),
+                egui::pos2(rect.max.x, stage.max.y),
+            ),
+        ] {
+            if outside.is_positive() {
+                painter.rect_filled(outside, 0.0, dim);
+            }
+        }
+        painter.rect_stroke(
+            stage,
+            0.0,
+            egui::Stroke::new(1.0, egui::Color32::from_white_alpha(40)),
+            egui::StrokeKind::Outside,
+        );
+        if self.guides {
+            let guide = egui::Stroke::new(1.0, egui::Color32::from_white_alpha(90));
+            // The two boxes are close: label one along its top and the other along its bottom.
+            for (share, name, top) in
+                [(ACTION_SAFE, "action safe", true), (TITLE_SAFE, "title safe", false)]
+            {
+                let area = egui::Rect::from_center_size(stage.center(), stage.size() * share);
+                painter.rect_stroke(area, 0.0, guide, egui::StrokeKind::Middle);
+                let (at, align) = if top {
+                    (area.left_top() + egui::vec2(4.0, 3.0), egui::Align2::LEFT_TOP)
+                } else {
+                    (area.left_bottom() + egui::vec2(4.0, -3.0), egui::Align2::LEFT_BOTTOM)
+                };
+                painter.text(
+                    at,
+                    align,
+                    name,
+                    egui::FontId::proportional(10.0),
+                    egui::Color32::from_white_alpha(110),
+                );
+            }
+            let c = stage.center();
+            painter.line_segment([c - egui::vec2(8.0, 0.0), c + egui::vec2(8.0, 0.0)], guide);
+            painter.line_segment([c - egui::vec2(0.0, 8.0), c + egui::vec2(0.0, 8.0)], guide);
+        }
+
+        egui::Area::new(egui::Id::unique("kinetic-view-controls"))
+            .fixed_pos(rect.right_top() + egui::vec2(-12.0, 12.0))
+            .pivot(egui::Align2::RIGHT_TOP)
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.monospace(format!("{:.0}%", self.camera.zoom * 100.0));
+                        if ui.button("Fit").on_hover_text("Fit the scene in the view (F)").clicked()
+                        {
+                            self.camera.fit();
+                        }
+                        ui.toggle_value(&mut self.guides, "Guides")
+                            .on_hover_text("Title-safe and action-safe areas (G)");
+                    });
+                });
+            });
     }
 
     /// Draws the builder's status in the viewport's top-left corner.
@@ -607,5 +710,61 @@ pub(crate) mod tests {
         assert_eq!(frame.size, DVec2::new(640.0, 360.0));
         // The circle at (-300, 0) is now in the middle of the view.
         assert_eq!(frame.items[0].offset, DVec2::ZERO);
+    }
+
+    #[test]
+    fn the_wheel_zooms_about_the_pointer_and_f_fits() {
+        let mut harness = harness(Editor::new(Some(timeline()), Status::Ready));
+        let editor = harness.state();
+        let projection = editor.camera.project(editor.viewport, editor.scene_size());
+        let pointer = projection.to_screen(DVec2::new(-300.0, 0.0));
+        harness.event(egui::Event::PointerMoved(pointer));
+        harness.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, 200.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+            modifiers: egui::Modifiers::NONE,
+        });
+        harness.run();
+        let editor = harness.state();
+        assert!(editor.camera.zoom > 1.2, "{:?}", editor.camera);
+        let after = editor.camera.project(editor.viewport, editor.scene_size());
+        assert!((after.to_screen(DVec2::new(-300.0, 0.0)) - pointer).length() < 1.0);
+        harness.get_by_label(&format!("{:.0}%", harness.state().camera.zoom * 100.0));
+        harness.key_press(egui::Key::F);
+        harness.run();
+        assert_eq!(harness.state().camera, Camera::default());
+        harness.get_by_label("100%");
+    }
+
+    #[test]
+    fn dragging_the_viewport_moves_the_view_and_g_toggles_guides() {
+        let mut harness = harness(Editor::new(Some(timeline()), Status::Ready));
+        let start = harness.state().viewport.center();
+        harness.drag_at(start);
+        harness.run();
+        harness.event(egui::Event::PointerMoved(start + egui::vec2(40.0, 25.0)));
+        harness.run();
+        harness.event(egui::Event::PointerMoved(start + egui::vec2(80.0, 50.0)));
+        harness.run();
+        harness.event(egui::Event::PointerButton {
+            pos: start + egui::vec2(80.0, 50.0),
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        });
+        harness.run();
+        let editor = harness.state();
+        let projection = editor.camera.project(editor.viewport, editor.scene_size());
+        let moved = projection.to_screen(DVec2::ZERO) - start;
+        assert!((moved - egui::vec2(80.0, 50.0)).length() < 1.0, "{moved:?}");
+        assert_eq!(harness.state().selected, None, "a drag is not a click");
+        harness.key_press(egui::Key::G);
+        harness.run();
+        assert!(harness.state().guides);
+        harness.get_by_label("Guides").click();
+        harness.run();
+        assert!(!harness.state().guides);
     }
 }

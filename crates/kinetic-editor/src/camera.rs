@@ -18,7 +18,28 @@ impl Default for Camera {
     }
 }
 
+/// Closest and farthest zoom.
+pub(crate) const ZOOM: std::ops::RangeInclusive<f64> = 0.05..=50.0;
+
 impl Camera {
+    /// Back to showing the whole scene, centred.
+    pub fn fit(&mut self) {
+        *self = Self::default();
+    }
+
+    /// Zooms by `factor` about scene point `anchor`, which stays where it is on screen.
+    pub fn zoom_about(&mut self, factor: f64, anchor: DVec2) {
+        let zoom = (self.zoom * factor).clamp(*ZOOM.start(), *ZOOM.end());
+        self.center = anchor - (anchor - self.center) * (self.zoom / zoom);
+        self.zoom = zoom;
+    }
+
+    /// Moves the view so the scene follows a drag of `delta` points, at `per_unit` points
+    /// per scene unit.
+    pub fn drag(&mut self, delta: egui::Vec2, per_unit: f64) {
+        self.center -= DVec2::new(f64::from(delta.x), -f64::from(delta.y)) / per_unit;
+    }
+
     /// The mapping for a viewport `rect` (in points) onto a scene `scene` units large.
     pub fn project(&self, rect: egui::Rect, scene: DVec2) -> Projection {
         let fit =
@@ -89,7 +110,45 @@ mod tests {
         assert_eq!(p.visible(), DVec2::new(640.0, 360.0));
     }
 
+    #[test]
+    fn dragging_moves_the_scene_with_the_pointer() {
+        let mut camera = Camera::default();
+        let scene = DVec2::new(1280.0, 720.0);
+        let before = camera.project(rect(640.0, 360.0), scene).to_screen(DVec2::ZERO);
+        camera.drag(egui::vec2(30.0, -20.0), 0.5);
+        let after = camera.project(rect(640.0, 360.0), scene).to_screen(DVec2::ZERO);
+        assert_eq!(after - before, egui::vec2(30.0, -20.0));
+    }
+
+    #[test]
+    fn zoom_is_kept_within_limits_and_fit_undoes_everything() {
+        let mut camera = Camera::default();
+        camera.zoom_about(1e6, DVec2::new(10.0, 10.0));
+        assert_eq!(camera.zoom, 50.0);
+        camera.zoom_about(1e-9, DVec2::ZERO);
+        assert_eq!(camera.zoom, 0.05);
+        camera.fit();
+        assert_eq!(camera, Camera::default());
+    }
+
     proptest! {
+        #[test]
+        fn zooming_keeps_the_anchor_under_the_pointer(
+            cx in -500.0..500.0f64,
+            zoom in 0.05..50.0f64,
+            factor in 0.2..5.0f64,
+            ax in -800.0..800.0f64,
+            ay in -800.0..800.0f64,
+        ) {
+            let scene = DVec2::new(1280.0, 720.0);
+            let mut camera = Camera { center: DVec2::new(cx, 0.0), zoom };
+            let anchor = DVec2::new(ax, ay);
+            let before = camera.project(rect(800.0, 450.0), scene).to_screen(anchor);
+            camera.zoom_about(factor, anchor);
+            let after = camera.project(rect(800.0, 450.0), scene).to_screen(anchor);
+            prop_assert!((after - before).length() < 0.05, "{before:?} -> {after:?}");
+        }
+
         #[test]
         fn screen_and_scene_are_inverse(
             cx in -500.0..500.0f64,
