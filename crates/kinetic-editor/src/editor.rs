@@ -8,6 +8,7 @@ use kinetic_core::{DVec2, NodeId, Timeline};
 use kinetic_render::{bounds, pick, Frame, MeshCache};
 
 use crate::camera::{Camera, Projection};
+use crate::export_dialog::ExportDialog;
 use crate::icons::{self, Icon};
 use crate::inspector;
 use crate::tracks::{self, TrackView};
@@ -61,6 +62,8 @@ pub(crate) struct Editor {
     pub camera: Camera,
     /// Whether the title-safe and action-safe guides are drawn.
     pub guides: bool,
+    /// The export dialog and the export it runs.
+    pub export: ExportDialog,
     /// Where the viewport was laid out in the last frame, in points.
     pub viewport: egui::Rect,
 }
@@ -77,8 +80,20 @@ impl Editor {
             selected: None,
             camera: Camera::default(),
             guides: false,
+            export: ExportDialog::new("scene"),
             viewport: egui::Rect::NOTHING,
         }
+    }
+
+    /// Names the scene, which names the files an export writes by default.
+    pub fn named(mut self, name: &str) -> Self {
+        self.export = ExportDialog::new(name);
+        self
+    }
+
+    /// Whether something on screen changes by itself and needs frames even when paused.
+    pub fn animating(&self) -> bool {
+        self.status.animating() || self.export.busy()
     }
 
     /// A new version of the timeline arrived: keep the playhead where it was.
@@ -137,6 +152,7 @@ impl Editor {
             .show(ui, |ui| self.timeline_panel(ui));
         egui::CentralPanel::no_frame().show(ui, |ui| self.viewport_panel(ui, scene));
         self.status_overlay(ui.ctx());
+        self.export.ui(ui.ctx(), self.timeline.as_ref(), self.transport.time);
     }
 
     /// Keyboard shortcuts, taken before any widget sees the keys (so Space never also
@@ -144,7 +160,8 @@ impl Editor {
     ///
     /// Space plays and pauses, the arrows step one frame (ten with Shift), Home and End
     /// jump to the ends, L toggles looping, [ and ] change the speed, Escape clears the
-    /// selection, F fits the scene in the viewport and G toggles the safe-area guides.
+    /// selection, F fits the scene in the viewport, G toggles the safe-area guides and Ctrl+E
+    /// opens the export dialog.
     fn shortcuts(&mut self, ctx: &egui::Context) {
         if ctx.egui_wants_keyboard_input() {
             return;
@@ -187,6 +204,10 @@ impl Editor {
             }
         });
         ctx.input_mut(|i| {
+            if i.consume_key(Modifiers::COMMAND, Key::E) {
+                self.export
+                    .show_for(self.timeline.as_ref().map_or(DVec2::new(1280.0, 720.0), |t| t.size));
+            }
             if i.consume_key(Modifiers::NONE, Key::F) {
                 self.camera.fit();
             }
@@ -241,6 +262,17 @@ impl Editor {
             if ui.button("Fit").on_hover_text("Show the whole timeline").clicked() {
                 self.tracks.fitted = false;
             }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui
+                    .button("Export…")
+                    .on_hover_text("Render to a video or PNG frames (Ctrl+E)")
+                    .clicked()
+                {
+                    let scene =
+                        self.timeline.as_ref().map_or(DVec2::new(1280.0, 720.0), |t| t.size);
+                    self.export.show_for(scene);
+                }
+            });
         });
         ui.separator();
         let selected = self.selected;
@@ -766,5 +798,56 @@ pub(crate) mod tests {
         harness.get_by_label("Guides").click();
         harness.run();
         assert!(!harness.state().guides);
+    }
+
+    #[test]
+    fn the_export_dialog_renders_frames_and_reports_back() {
+        let dir = std::env::temp_dir().join(format!("kinetic-dialog-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut harness = harness(Editor::new(Some(timeline()), Status::Ready).named("slide"));
+        harness.get_by_label("Export…").click();
+        harness.run();
+        assert!(harness.state().export.open);
+        assert_eq!(harness.state().export.video_path, "out/slide.mp4");
+        harness.get_by_label("File");
+        {
+            let export = &mut harness.state_mut().export;
+            export.adapter = kinetic_export::AdapterChoice::Software;
+            export.video = false;
+            export.frames_path = dir.to_string_lossy().into_owned();
+            (export.width, export.height, export.fps) = (64, 36, 10.0);
+        }
+        harness.run();
+        harness.get_by_label("21 frames, 64 x 36, 2.10 s of video");
+        // Typing in a field must not drive playback.
+        let playing = harness.state().transport.playing;
+        harness.get_by_label("Start export").click();
+        harness.step();
+        assert!(harness.state().export.busy(), "the click started an export");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+        while harness.state().export.busy() && std::time::Instant::now() < deadline {
+            harness.step();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        harness.run();
+        assert_eq!(harness.state().transport.playing, playing);
+        let shown = format!("Wrote {}: 21 frames in", dir.display());
+        assert!(harness.query_by_label_contains(&shown).is_some(), "no line starting {shown}");
+        assert!(dir.join("frame_00020.png").is_file());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ctrl_e_opens_the_export_dialog_and_settings_problems_block_it() {
+        let mut harness = harness(Editor::new(Some(timeline()), Status::Ready));
+        harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::E);
+        harness.run();
+        assert!(harness.state().export.open);
+        harness.state_mut().export.width = 1281;
+        harness.run();
+        harness.get_by_label_contains("1282x720");
+        harness.get_by_label("Start export").click();
+        harness.run();
+        assert!(harness.state().export.job.is_none(), "a disabled button starts nothing");
     }
 }

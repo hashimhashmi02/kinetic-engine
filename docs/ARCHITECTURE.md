@@ -13,7 +13,7 @@ kinetic-text      empty for now: shaping moved into core (see Decisions)
 kinetic-render    wgpu renderer, MSAA, post stack        (core, vector, text)
 kinetic-export    offscreen frames to ffmpeg or PNG      (core, render)
 kinetic-reload    cargo builds, scene library loading, file watching   (core)
-kinetic-editor    winit + egui preview                   (render, reload)
+kinetic-editor    winit + egui editor                    (render, reload, export)
 kinetic-cli       preview / render / new / doctor        (editor, export, reload)
 ```
 

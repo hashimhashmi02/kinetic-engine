@@ -130,7 +130,7 @@ impl ApplicationHandler<ReloadEvent> for App {
             WindowEvent::RedrawRequested => {
                 self.editor.transport.tick();
                 let again = view.redraw(&mut self.editor);
-                if again || self.editor.transport.playing || self.editor.status.animating() {
+                if again || self.editor.transport.playing || self.editor.animating() {
                     view.window.request_redraw();
                 }
             }
@@ -298,7 +298,7 @@ pub fn run_scene(dir: &Path) -> Result<(), EditorError> {
     let app = App {
         instance: instance(&event_loop),
         title: format!("Kinetic: {name}"),
-        editor: Editor::new(None, Status::Building),
+        editor: Editor::new(None, Status::Building).named(&name),
         view: None,
         error: None,
         _reloader: Some(reloader),

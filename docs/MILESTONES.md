@@ -96,7 +96,7 @@ A milestone is done when every box is ticked, `verify` passes, and the tag is pu
 - [x] Inspector: selected node's properties at the playhead
 - [x] Click to select in viewport; outline of selection
 - [x] Viewport pan and zoom, fit to frame, safe-area guides
-- [ ] Export dialog calling `kinetic-export`
+- [x] Export dialog calling `kinetic-export`
 - [ ] Persist window layout and last scene
 
 ## M8 — Effects and scene features (`v0.8.0`)

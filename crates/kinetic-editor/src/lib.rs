@@ -3,6 +3,8 @@
 mod app;
 mod camera;
 mod editor;
+mod export_dialog;
+mod export_job;
 mod icons;
 mod inspector;
 mod tracks;

@@ -1338,6 +1338,7 @@ dependencies = [
  "egui-winit",
  "egui_kittest",
  "kinetic-core",
+ "kinetic-export",
  "kinetic-reload",
  "kinetic-render",
  "pollster",
