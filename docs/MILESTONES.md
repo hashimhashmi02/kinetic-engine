@@ -91,7 +91,7 @@ A milestone is done when every box is ticked, `verify` passes, and the tag is pu
 ## M7 — Editor (`v0.7.0`)
 
 - [x] Layout: viewport, timeline panel, inspector panel
-- [ ] Timeline track view with segments, zoom and pan
+- [x] Timeline track view with segments, zoom and pan
 - [ ] Playback: play, pause, loop, speed, frame step, keyboard shortcuts
 - [ ] Inspector: selected node's properties at the playhead
 - [ ] Click to select in viewport; outline of selection

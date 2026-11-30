@@ -2,6 +2,7 @@
 
 mod app;
 mod editor;
+mod tracks;
 mod transport;
 mod viewport;
 

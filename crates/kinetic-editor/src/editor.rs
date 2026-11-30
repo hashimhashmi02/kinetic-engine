@@ -4,9 +4,10 @@
 use std::time::{Duration, Instant};
 
 use kinetic_core::color::palette;
-use kinetic_core::{DVec2, Timeline};
+use kinetic_core::{DVec2, NodeId, Timeline};
 use kinetic_render::{Frame, MeshCache};
 
+use crate::tracks::{self, TrackView};
 use crate::transport::Transport;
 
 /// How long the "reloaded" note stays on screen.
@@ -42,6 +43,10 @@ pub(crate) struct Editor {
     pub timeline: Option<Timeline>,
     pub transport: Transport,
     pub status: Status,
+    /// What part of the timeline the track view shows.
+    pub tracks: TrackView,
+    /// The node picked in the viewport or the track view.
+    pub selected: Option<NodeId>,
     /// Where the viewport was laid out in the last frame, in points.
     pub viewport: egui::Rect,
 }
@@ -54,6 +59,8 @@ impl Editor {
             timeline,
             transport: Transport::new(duration),
             status,
+            tracks: TrackView::default(),
+            selected: None,
             viewport: egui::Rect::NOTHING,
         }
     }
@@ -117,17 +124,14 @@ impl Editor {
             if ui.button(if transport.playing { "Pause" } else { "Play" }).clicked() {
                 transport.playing = !transport.playing;
             }
-            let readout =
-                ui.monospace(format!("{:6.2} / {:.2} s", transport.time, transport.duration));
-            ui.spacing_mut().slider_width = (ui.available_width() - 16.0).max(80.0);
-            let slider =
-                egui::Slider::new(&mut transport.time, 0.0..=transport.duration).show_value(false);
-            if ui.add(slider).labelled_by(readout.id).dragged() {
-                // Scrubbing takes over from playback.
-                transport.playing = false;
+            ui.monospace(format!("{:6.2} / {:.2} s", transport.time, transport.duration));
+            if ui.button("Fit").on_hover_text("Show the whole timeline").clicked() {
+                self.tracks.fitted = false;
             }
         });
         ui.separator();
+        let selected = self.selected;
+        tracks::show(ui, &mut self.tracks, &mut self.transport, self.timeline.as_ref(), selected);
     }
 
     fn viewport_panel(&mut self, ui: &mut egui::Ui, scene: Option<egui::TextureId>) {
@@ -277,5 +281,56 @@ pub(crate) mod tests {
         harness.state_mut().load(timeline());
         harness.run();
         harness.get_by_label("Build failed. The previous version keeps playing.");
+    }
+
+    /// Presses and releases the primary button at `pos`.
+    pub fn click_at(harness: &mut Harness<'static, Editor>, pos: egui::Pos2) {
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        harness.event(egui::Event::PointerMoved(pos));
+        harness.event(button(true));
+        harness.run();
+        harness.event(button(false));
+        harness.run();
+    }
+
+    #[test]
+    fn the_track_view_fits_the_timeline_and_lists_its_tracks() {
+        let harness = harness(Editor::new(Some(timeline()), Status::Ready));
+        let view = harness.state().tracks;
+        assert!(view.fitted);
+        // Two seconds fill the lanes, with a little room at both ends.
+        let (left, right) = (view.x(0.0, view.ruler.left()), view.x(2.0, view.ruler.left()));
+        assert!(left > view.ruler.left() && right < view.ruler.right(), "{view:?}");
+        assert!(right - left > view.ruler.width() * 0.9);
+        harness.get_by_label("#0 Circle · position");
+    }
+
+    #[test]
+    fn clicking_the_ruler_moves_the_playhead_and_pauses() {
+        let mut harness = harness(Editor::new(Some(timeline()), Status::Ready));
+        let view = harness.state().tracks;
+        let x = view.x(1.25, view.ruler.left());
+        click_at(&mut harness, egui::pos2(x, view.ruler.center().y));
+        let transport = &harness.state().transport;
+        assert!((transport.time - 1.25).abs() < 1.0 / view.zoom, "{}", transport.time);
+        assert!(!transport.playing);
+    }
+
+    #[test]
+    fn a_pinch_over_the_tracks_zooms_about_the_pointer() {
+        let mut harness = harness(Editor::new(Some(timeline()), Status::Ready));
+        let before = harness.state().tracks;
+        let x = before.x(1.0, before.ruler.left());
+        harness.event(egui::Event::PointerMoved(egui::pos2(x, before.ruler.center().y)));
+        harness.event(egui::Event::Zoom(2.0));
+        harness.run();
+        let after = harness.state().tracks;
+        assert!((after.zoom / before.zoom - 2.0).abs() < 1e-6, "{before:?} {after:?}");
+        assert!((after.x(1.0, after.ruler.left()) - x).abs() < 0.5, "1 s stays under the pointer");
     }
 }
