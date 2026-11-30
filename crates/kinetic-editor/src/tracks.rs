@@ -203,7 +203,7 @@ pub(crate) fn show(
     }
     if response.clicked() || response.dragged() {
         if let Some(p) = response.interact_pointer_pos() {
-            seek(transport, view.time(p.x, lanes.min));
+            transport.seek(view.time(p.x, lanes.min));
         }
     }
 
@@ -266,7 +266,7 @@ pub(crate) fn show(
             }
             if response.clicked() || response.dragged() {
                 if let Some(p) = response.interact_pointer_pos().filter(|p| p.x >= lanes.min) {
-                    seek(transport, view.time(p.x, lanes.min));
+                    transport.seek(view.time(p.x, lanes.min));
                 }
             }
         }
@@ -294,12 +294,6 @@ pub(crate) fn show(
             egui::Stroke::NONE,
         ));
     }
-}
-
-/// Moves the playhead to `t`, within the timeline, and stops playback.
-fn seek(transport: &mut Transport, t: f64) {
-    transport.time = t.clamp(0.0, transport.duration);
-    transport.playing = false;
 }
 
 #[cfg(test)]

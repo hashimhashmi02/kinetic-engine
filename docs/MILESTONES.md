@@ -92,7 +92,7 @@ A milestone is done when every box is ticked, `verify` passes, and the tag is pu
 
 - [x] Layout: viewport, timeline panel, inspector panel
 - [x] Timeline track view with segments, zoom and pan
-- [ ] Playback: play, pause, loop, speed, frame step, keyboard shortcuts
+- [x] Playback: play, pause, loop, speed, frame step, keyboard shortcuts
 - [ ] Inspector: selected node's properties at the playhead
 - [ ] Click to select in viewport; outline of selection
 - [ ] Viewport pan and zoom, fit to frame, safe-area guides

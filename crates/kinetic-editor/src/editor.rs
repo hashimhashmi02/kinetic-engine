@@ -7,8 +7,9 @@ use kinetic_core::color::palette;
 use kinetic_core::{DVec2, NodeId, Timeline};
 use kinetic_render::{Frame, MeshCache};
 
+use crate::icons::{self, Icon};
 use crate::tracks::{self, TrackView};
-use crate::transport::Transport;
+use crate::transport::{Transport, SPEEDS, STEP_FPS};
 
 /// How long the "reloaded" note stays on screen.
 const TOAST: Duration = Duration::from_secs(2);
@@ -98,6 +99,7 @@ impl Editor {
     /// the viewport shows it stretched over its whole rectangle, so it must be rendered at
     /// the viewport's size, which [`Editor::viewport`] holds afterwards.
     pub fn ui(&mut self, ui: &mut egui::Ui, scene: Option<egui::TextureId>) {
+        self.shortcuts(ui.ctx());
         egui::Panel::right("inspector")
             .resizable(true)
             .default_size(280.0)
@@ -112,6 +114,51 @@ impl Editor {
         self.status_overlay(ui.ctx());
     }
 
+    /// Keyboard shortcuts, taken before any widget sees the keys (so Space never also
+    /// presses a focused button), and not while text is being typed.
+    ///
+    /// Space plays and pauses, the arrows step one frame (ten with Shift), Home and End
+    /// jump to the ends, L toggles looping, and [ and ] change the speed.
+    fn shortcuts(&mut self, ctx: &egui::Context) {
+        if ctx.egui_wants_keyboard_input() {
+            return;
+        }
+        use egui::{Key, Modifiers};
+        let t = &mut self.transport;
+        ctx.input_mut(|i| {
+            if i.consume_key(Modifiers::NONE, Key::Space) {
+                t.toggle();
+            }
+            if i.consume_key(Modifiers::SHIFT, Key::ArrowRight) {
+                t.step(10);
+            }
+            if i.consume_key(Modifiers::SHIFT, Key::ArrowLeft) {
+                t.step(-10);
+            }
+            if i.consume_key(Modifiers::NONE, Key::ArrowRight) {
+                t.step(1);
+            }
+            if i.consume_key(Modifiers::NONE, Key::ArrowLeft) {
+                t.step(-1);
+            }
+            if i.consume_key(Modifiers::NONE, Key::Home) {
+                t.seek(0.0);
+            }
+            if i.consume_key(Modifiers::NONE, Key::End) {
+                t.seek(t.duration);
+            }
+            if i.consume_key(Modifiers::NONE, Key::L) {
+                t.looping = !t.looping;
+            }
+            if i.consume_key(Modifiers::NONE, Key::OpenBracket) {
+                t.change_speed(false);
+            }
+            if i.consume_key(Modifiers::NONE, Key::CloseBracket) {
+                t.change_speed(true);
+            }
+        });
+    }
+
     fn inspector(&mut self, ui: &mut egui::Ui) {
         ui.heading("Inspector");
         ui.separator();
@@ -119,12 +166,43 @@ impl Editor {
     }
 
     fn timeline_panel(&mut self, ui: &mut egui::Ui) {
-        let transport = &mut self.transport;
+        let t = &mut self.transport;
         ui.horizontal(|ui| {
-            if ui.button(if transport.playing { "Pause" } else { "Play" }).clicked() {
-                transport.playing = !transport.playing;
+            if icons::button(ui, Icon::Start).on_hover_text("Go to the start (Home)").clicked() {
+                t.seek(0.0);
             }
-            ui.monospace(format!("{:6.2} / {:.2} s", transport.time, transport.duration));
+            let back = icons::button(ui, Icon::StepBack);
+            if back.on_hover_text("Back one frame (Left, Shift for ten)").clicked() {
+                t.step(-1);
+            }
+            let play = icons::button(ui, if t.playing { Icon::Pause } else { Icon::Play });
+            if play.on_hover_text("Play or pause (Space)").clicked() {
+                t.toggle();
+            }
+            let forward = icons::button(ui, Icon::StepForward);
+            if forward.on_hover_text("Forward one frame (Right, Shift for ten)").clicked() {
+                t.step(1);
+            }
+            if icons::button(ui, Icon::End).on_hover_text("Go to the end (End)").clicked() {
+                t.seek(t.duration);
+            }
+            ui.toggle_value(&mut t.looping, "Loop").on_hover_text("Start over at the end (L)");
+            egui::ComboBox::from_id_salt("speed")
+                .selected_text(format!("{}x", t.speed))
+                .width(64.0)
+                .show_ui(ui, |ui| {
+                    for speed in SPEEDS {
+                        ui.selectable_value(&mut t.speed, speed, format!("{speed}x"));
+                    }
+                })
+                .response
+                .on_hover_text("Playback speed ([ and ])");
+            ui.monospace(format!(
+                "{:6.2} / {:.2} s  frame {}",
+                t.time,
+                t.duration,
+                (t.time * STEP_FPS).round()
+            ));
             if ui.button("Fit").on_hover_text("Show the whole timeline").clicked() {
                 self.tracks.fitted = false;
             }
@@ -332,5 +410,65 @@ pub(crate) mod tests {
         let after = harness.state().tracks;
         assert!((after.zoom / before.zoom - 2.0).abs() < 1e-6, "{before:?} {after:?}");
         assert!((after.x(1.0, after.ruler.left()) - x).abs() < 0.5, "1 s stays under the pointer");
+    }
+
+    #[test]
+    fn keyboard_shortcuts_drive_playback() {
+        let mut harness = harness(Editor::new(Some(timeline()), Status::Ready));
+        harness.key_press(egui::Key::Space);
+        harness.run();
+        assert!(!harness.state().transport.playing, "Space pauses");
+        harness.key_press(egui::Key::ArrowRight);
+        harness.run();
+        assert_eq!(harness.state().transport.time, 1.0 / 60.0, "Right steps one frame");
+        harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::ArrowRight);
+        harness.run();
+        assert_eq!(harness.state().transport.time, 11.0 / 60.0, "Shift+Right steps ten");
+        harness.key_press(egui::Key::End);
+        harness.run();
+        assert_eq!(harness.state().transport.time, 2.0);
+        harness.key_press(egui::Key::Home);
+        harness.run();
+        assert_eq!(harness.state().transport.time, 0.0);
+        harness.key_press(egui::Key::L);
+        harness.run();
+        assert!(!harness.state().transport.looping);
+        harness.key_press(egui::Key::CloseBracket);
+        harness.run();
+        assert_eq!(harness.state().transport.speed, 1.5);
+        harness.key_press(egui::Key::Space);
+        harness.run();
+        assert!(harness.state().transport.playing, "Space plays again");
+    }
+
+    #[test]
+    fn space_after_clicking_a_button_toggles_once() {
+        let mut harness = harness(Editor::new(Some(timeline()), Status::Ready));
+        harness.get_by_label("Pause").click();
+        harness.run();
+        assert!(!harness.state().transport.playing);
+        // The button now has focus; Space must not press it as well as toggle.
+        harness.key_press(egui::Key::Space);
+        harness.run();
+        assert!(harness.state().transport.playing);
+    }
+
+    #[test]
+    fn transport_buttons_step_and_jump() {
+        let mut harness = harness(Editor::new(Some(timeline()), Status::Ready));
+        harness.get_by_label("Go to end").click();
+        harness.run();
+        assert_eq!(harness.state().transport.time, 2.0);
+        harness.get_by_label("Back one frame").click();
+        harness.run();
+        assert_eq!(harness.state().transport.time, 119.0 / 60.0);
+        harness.get_by_label("Go to start").click();
+        harness.run();
+        harness.get_by_label("Forward one frame").click();
+        harness.run();
+        assert_eq!(harness.state().transport.time, 1.0 / 60.0);
+        harness.get_by_label("Loop").click();
+        harness.run();
+        assert!(!harness.state().transport.looping);
     }
 }
