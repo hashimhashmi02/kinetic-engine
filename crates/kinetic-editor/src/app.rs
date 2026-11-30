@@ -1,57 +1,30 @@
-//! The preview window: the renderer's output with an egui transport bar over it, playing
-//! either a fixed timeline or a scene crate that is rebuilt and reloaded on every save.
+//! The editor window: winit events, the GPU, and egui drawn over the scene's texture. The
+//! editor itself (state and layout) lives in [`crate::editor`].
 
 use std::path::Path;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use kinetic_core::color::palette;
-use kinetic_core::{DVec2, Timeline};
+use kinetic_core::Timeline;
 use kinetic_reload::{ReloadEvent, Reloader, SceneCrate};
 use kinetic_render::wgpu;
-use kinetic_render::{AdapterChoice, Frame, Gpu, MeshCache, Renderer};
+use kinetic_render::{AdapterChoice, Gpu, MeshCache};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
-use crate::transport::Transport;
+use crate::editor::{Editor, Status};
+use crate::viewport::SceneTexture;
 use crate::EditorError;
-
-/// How long the "reloaded" note stays on screen.
-const TOAST: Duration = Duration::from_secs(2);
-
-/// What the reloader last reported.
-#[derive(Debug)]
-enum Status {
-    /// Nothing to report.
-    Ready,
-    /// A build is running.
-    Building,
-    /// The last build failed; the previous timeline, if any, keeps playing.
-    Failed(String),
-    /// A new timeline arrived.
-    Reloaded { took: Duration, at: Instant },
-}
-
-impl Status {
-    /// Whether the overlay changes over time and needs frames even when paused.
-    fn animating(&self) -> bool {
-        match self {
-            Self::Building => true,
-            Self::Reloaded { at, .. } => at.elapsed() < TOAST,
-            _ => false,
-        }
-    }
-}
 
 struct View {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     gpu: Gpu,
-    renderer: Renderer,
+    scene: SceneTexture,
     /// Meshes from the last frame; nodes whose geometry did not change reuse them.
     meshes: MeshCache,
     egui: egui_winit::State,
@@ -61,9 +34,7 @@ struct View {
 struct App {
     instance: wgpu::Instance,
     title: String,
-    timeline: Option<Timeline>,
-    transport: Transport,
-    status: Status,
+    editor: Editor,
     view: Option<View>,
     error: Option<EditorError>,
     /// Kept alive so the scene keeps being watched; dropped when the window closes.
@@ -77,20 +48,21 @@ impl View {
         title: &str,
     ) -> Result<Self, EditorError> {
         let mut attributes = Window::default_attributes().with_title(title);
-        // 70% of the screen, 16:9, centred. A fixed logical size could fill a scaled laptop
+        // 80% of the screen, centred. A fixed logical size could fill a scaled laptop
         // screen entirely and push the title bar, with its minimize button, off screen.
         match event_loop.primary_monitor() {
             Some(monitor) => {
                 let (screen, origin) = (monitor.size(), monitor.position());
-                let width = (f64::from(screen.width) * 0.7)
-                    .min(f64::from(screen.height) * 0.7 * 16.0 / 9.0);
-                let size = PhysicalSize::new(width as u32, (width * 9.0 / 16.0) as u32);
+                let size = PhysicalSize::new(
+                    (f64::from(screen.width) * 0.8) as u32,
+                    (f64::from(screen.height) * 0.8) as u32,
+                );
                 let x = origin.x + (screen.width.saturating_sub(size.width) / 2) as i32;
                 let y = origin.y + (screen.height.saturating_sub(size.height) / 2) as i32;
                 attributes =
                     attributes.with_inner_size(size).with_position(PhysicalPosition::new(x, y));
             }
-            None => attributes = attributes.with_inner_size(LogicalSize::new(960.0, 540.0)),
+            None => attributes = attributes.with_inner_size(LogicalSize::new(1280.0, 800.0)),
         }
         let window = Arc::new(
             event_loop.create_window(attributes).map_err(|e| EditorError::Window(e.to_string()))?,
@@ -109,8 +81,9 @@ impl View {
         config.present_mode = wgpu::PresentMode::AutoVsync;
         surface.configure(&gpu.device, &config);
 
-        let renderer = Renderer::new(&gpu.device, config.format);
         let context = egui::Context::default();
+        // Dark whatever the system says: the scene is the bright thing on screen.
+        context.set_theme(egui::Theme::Dark);
         let egui = egui_winit::State::new(
             context,
             egui::ViewportId::ROOT,
@@ -124,8 +97,9 @@ impl View {
             config.format,
             egui_wgpu::RendererOptions::default(),
         );
+        let scene = SceneTexture::new(&gpu);
         let meshes = MeshCache::new();
-        Ok(Self { window, surface, config, gpu, renderer, meshes, egui, egui_renderer })
+        Ok(Self { window, surface, config, gpu, scene, meshes, egui, egui_renderer })
     }
 }
 
@@ -154,9 +128,9 @@ impl ApplicationHandler<ReloadEvent> for App {
                 view.window.request_redraw();
             }
             WindowEvent::RedrawRequested => {
-                self.transport.tick();
-                view.redraw(self.timeline.as_ref(), &mut self.transport, &self.status);
-                if self.transport.playing || self.status.animating() {
+                self.editor.transport.tick();
+                let again = view.redraw(&mut self.editor);
+                if again || self.editor.transport.playing || self.editor.status.animating() {
                     view.window.request_redraw();
                 }
             }
@@ -167,16 +141,15 @@ impl ApplicationHandler<ReloadEvent> for App {
 
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: ReloadEvent) {
         match event {
-            ReloadEvent::Building => self.status = Status::Building,
+            ReloadEvent::Building => self.editor.status = Status::Building,
             ReloadEvent::Loaded { timeline, took } => {
                 eprintln!("kinetic: scene loaded in {:.2} s", took.as_secs_f64());
-                self.transport.retime(timeline.duration);
-                self.timeline = Some(*timeline);
-                self.status = Status::Reloaded { took, at: Instant::now() };
+                self.editor.load(*timeline);
+                self.editor.status = Status::Reloaded { took, at: Instant::now() };
             }
             ReloadEvent::Failed(text) => {
                 eprintln!("kinetic: build failed, the previous version keeps playing\n{text}");
-                self.status = Status::Failed(text);
+                self.editor.status = Status::Failed(text);
             }
         }
         if let Some(view) = &self.view {
@@ -185,98 +158,27 @@ impl ApplicationHandler<ReloadEvent> for App {
     }
 }
 
-/// Draws the reloader's status in the top-left corner.
-fn status_overlay(ctx: &egui::Context, status: &Status, has_timeline: bool) {
-    let area = egui::Area::new(egui::Id::unique("kinetic-status"))
-        .anchor(egui::Align2::LEFT_TOP, [12.0, 12.0])
-        .interactable(true);
-    match status {
-        Status::Ready => {}
-        Status::Building => {
-            area.show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(if has_timeline {
-                            "Rebuilding the scene"
-                        } else {
-                            "Building the scene. The first build compiles its dependencies \
-                             and can take a minute."
-                        });
-                    });
-                });
-            });
-        }
-        Status::Failed(text) => {
-            area.show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).fill(egui::Color32::from_rgb(52, 16, 22)).show(
-                    ui,
-                    |ui| {
-                        ui.set_max_width(760.0);
-                        let headline = if has_timeline {
-                            "Build failed. The previous version keeps playing."
-                        } else {
-                            "Build failed."
-                        };
-                        ui.label(
-                            egui::RichText::new(headline)
-                                .strong()
-                                .color(egui::Color32::from_rgb(255, 176, 166)),
-                        );
-                        egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                            ui.label(egui::RichText::new(text).monospace());
-                        });
-                    },
-                );
-            });
-        }
-        Status::Reloaded { took, at } => {
-            if at.elapsed() < TOAST {
-                area.show(ctx, |ui| {
-                    egui::Frame::popup(ui.style()).show(ui, |ui| {
-                        ui.label(format!("Reloaded in {:.2} s", took.as_secs_f64()));
-                    });
-                });
-            }
-        }
-    }
-}
-
 impl View {
-    fn redraw(&mut self, timeline: Option<&Timeline>, transport: &mut Transport, status: &Status) {
-        let frame = match self.surface.get_current_texture() {
+    /// Draws one frame of the whole window. Returns true when another frame is needed to
+    /// show what this one prepared.
+    fn redraw(&mut self, editor: &mut Editor) -> bool {
+        let surface_texture = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
             // Minimised, resized mid-frame or lost: reconfigure and try on the next redraw.
             _ => {
                 self.surface.configure(&self.gpu.device, &self.config);
-                return;
+                return false;
             }
         };
-        let target = frame.texture.create_view(&Default::default());
+        let target = surface_texture.texture.create_view(&Default::default());
         let size = (self.config.width, self.config.height);
 
-        // Transport bar and status overlay.
+        // The interface first: it decides where the viewport is.
         let input = self.egui.take_egui_input(&self.window);
         let context = self.egui.egui_ctx().clone();
-        let output = context.run_ui(input, |ui| {
-            egui::Panel::bottom("transport").show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    if ui.button(if transport.playing { "Pause" } else { "Play" }).clicked() {
-                        transport.playing = !transport.playing;
-                    }
-                    ui.spacing_mut().slider_width = (ui.available_width() - 90.0).max(80.0);
-                    let slider = egui::Slider::new(&mut transport.time, 0.0..=transport.duration)
-                        .suffix(" s")
-                        .fixed_decimals(2);
-                    if ui.add(slider).dragged() {
-                        // Scrubbing takes over from playback.
-                        transport.playing = false;
-                    }
-                });
-            });
-            status_overlay(ui.ctx(), status, timeline.is_some());
-        });
+        let scene_id = self.scene.id();
+        let output = context.run_ui(input, |ui| editor.ui(ui, scene_id));
         self.egui.handle_platform_output(&self.window, output.platform_output);
         let jobs = context.tessellate(output.shapes, output.pixels_per_point);
         let screen = egui_wgpu::ScreenDescriptor {
@@ -287,31 +189,15 @@ impl View {
         let (device, queue) = (&self.gpu.device, &self.gpu.queue);
         let mut encoder = device.create_command_encoder(&Default::default());
 
-        let mut scene = match timeline {
-            Some(timeline) => {
-                let state = timeline.evaluate(transport.time);
-                // Flatten curves to a quarter of a pixel at the current window size.
-                let pixels_per_unit = (f64::from(size.0) / state.size.x)
-                    .min(f64::from(size.1) / state.size.y)
-                    .max(1e-6);
-                self.meshes.frame(&state, 0.25 / pixels_per_unit)
-            }
-            // Nothing built yet: an empty stage.
-            None => Frame {
-                background: palette::ink(),
-                size: DVec2::new(1280.0, 720.0),
-                items: Vec::new(),
-            },
-        };
-        // The scene keeps its aspect ratio: fit the scene rectangle inside the window.
-        let window_aspect = f64::from(size.0) / f64::from(size.1);
-        let scene_aspect = scene.size.x / scene.size.y;
-        if window_aspect > scene_aspect {
-            scene.size.x = scene.size.y * window_aspect;
-        } else {
-            scene.size.y = scene.size.x / window_aspect;
+        // Then the scene, at the viewport's size in pixels.
+        let pixels = editor.viewport.size() * output.pixels_per_point;
+        let viewport = (pixels.x.round() as u32, pixels.y.round() as u32);
+        let mut again = false;
+        if viewport.0 > 0 && viewport.1 > 0 {
+            let frame = editor.frame(viewport, &mut self.meshes);
+            again =
+                self.scene.draw(&self.gpu, &mut self.egui_renderer, &mut encoder, viewport, &frame);
         }
-        self.renderer.draw(device, queue, &mut encoder, &target, size, &scene);
 
         // egui insists every texture change is consumed, so drain rather than borrow.
         let mut textures = output.textures_delta;
@@ -330,7 +216,7 @@ impl View {
                         depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Load,
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
                             store: wgpu::StoreOp::Store,
                         },
                     })],
@@ -347,7 +233,8 @@ impl View {
         }
         queue.submit(extra.into_iter().chain([encoder.finish()]));
         self.window.pre_present_notify();
-        queue.present(frame);
+        queue.present(surface_texture);
+        again
     }
 }
 
@@ -376,15 +263,13 @@ fn instance(event_loop: &EventLoop<ReloadEvent>) -> wgpu::Instance {
     wgpu::Instance::new(descriptor)
 }
 
-/// Opens a preview window playing `timeline` on a loop and runs until it is closed.
+/// Opens an editor window playing `timeline` on a loop and runs until it is closed.
 pub fn run(timeline: Timeline) -> Result<(), EditorError> {
     let event_loop = event_loop()?;
     let app = App {
         instance: instance(&event_loop),
         title: "Kinetic".into(),
-        transport: Transport::new(timeline.duration),
-        timeline: Some(timeline),
-        status: Status::Ready,
+        editor: Editor::new(Some(timeline), Status::Ready),
         view: None,
         error: None,
         _reloader: None,
@@ -392,7 +277,7 @@ pub fn run(timeline: Timeline) -> Result<(), EditorError> {
     drive(event_loop, app)
 }
 
-/// Opens a preview window on the scene crate in `dir`, and rebuilds and reloads it every
+/// Opens an editor window on the scene crate in `dir`, and rebuilds and reloads it every
 /// time one of its files is saved. Runs until the window is closed.
 pub fn run_scene(dir: &Path) -> Result<(), EditorError> {
     let scene = SceneCrate::open(dir).map_err(|e| EditorError::Scene(e.to_string()))?;
@@ -413,9 +298,7 @@ pub fn run_scene(dir: &Path) -> Result<(), EditorError> {
     let app = App {
         instance: instance(&event_loop),
         title: format!("Kinetic: {name}"),
-        timeline: None,
-        transport: Transport::new(0.0),
-        status: Status::Building,
+        editor: Editor::new(None, Status::Building),
         view: None,
         error: None,
         _reloader: Some(reloader),

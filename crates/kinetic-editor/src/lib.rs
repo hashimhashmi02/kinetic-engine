@@ -1,7 +1,9 @@
-//! Preview viewport, timeline scrubber and inspector.
+//! The editor: a viewport on the scene, its timeline and an inspector.
 
 mod app;
+mod editor;
 mod transport;
+mod viewport;
 
 use std::fmt;
 
