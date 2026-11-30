@@ -11,7 +11,7 @@ authors.workspace = true
 workspace = true
 
 [dependencies]
-egui = "0.37.0"
+egui = { version = "0.37.0", features = ["default_fonts"] }
 egui-wgpu = "0.37.0"
 egui-winit = "0.37.0"
 kinetic-core = { version = "0.0.0", path = "../kinetic-core" }
