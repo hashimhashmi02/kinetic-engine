@@ -35,7 +35,7 @@ fn scene(s: &mut Scene) {
 | `kinetic-render` | wgpu renderer and post-processing |
 | `kinetic-export` | Frames to video through ffmpeg, or to PNG files |
 | `kinetic-reload` | Builds, loads and hot reloads scene crates |
-| `kinetic-editor` | Preview, timeline, inspector |
+| `kinetic-editor` | Viewport, timeline, inspector, export dialog |
 | `kinetic-cli` | `kinetic new`, `preview`, `render`, `doctor` |
 
 ## Building
@@ -47,7 +47,21 @@ cargo test --workspace
 cargo run -p kinetic-cli -- preview scenes/hello
 ```
 
-The preview rebuilds and reloads the scene every time you save one of its files, and keeps the playhead where it was. A broken build shows the compiler's errors over the preview while the last good version keeps playing.
+The editor rebuilds and reloads the scene every time you save one of its files, and keeps the playhead where it was. A broken build shows the compiler's errors while the last good version keeps playing. `kinetic preview` with no folder reopens the last scene, in the window layout you left.
+
+In the editor, click a shape to inspect its properties at the playhead, scrub on the timeline, zoom the viewport with the wheel, and export with Ctrl+E.
+
+| Keys | Does |
+|---|---|
+| Space | Play or pause |
+| Left, Right (Shift for ten) | Step a frame |
+| Home, End | Jump to the start or end |
+| L | Loop or stop at the end |
+| [ and ] | Slower, faster |
+| F | Fit the scene in the viewport |
+| G | Safe-area guides |
+| Escape | Clear the selection |
+| Ctrl+E | Export |
 
 Start a scene of your own:
 
