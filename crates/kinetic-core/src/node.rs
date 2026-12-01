@@ -4,6 +4,7 @@ use glam::DVec2;
 use serde::{Deserialize, Serialize};
 
 use crate::color::{palette, LinearRgba};
+use crate::image::{ImageData, ImageError};
 use crate::path::PathData;
 pub use crate::shape::Shape;
 use crate::value::Value;
@@ -236,6 +237,54 @@ macro_rules! transform_setters {
 
 pub(crate) use style_setters;
 pub(crate) use transform_setters;
+
+/// A picture: a PNG or JPEG image shown in a rectangle, by default one scene unit per
+/// pixel. It moves, turns, scales and fades like any node; it has no fill colour.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Image {
+    data: std::sync::Arc<ImageData>,
+    size: DVec2,
+    props: Props,
+}
+
+impl Image {
+    /// `data` shown at its size in pixels, as scene units, centred on the origin.
+    pub fn new(data: std::sync::Arc<ImageData>) -> Self {
+        let size = DVec2::new(f64::from(data.width()), f64::from(data.height()));
+        Self { data, size, props: Props::default() }
+    }
+
+    /// Reads a PNG or JPEG file's bytes, for example from `include_bytes!`.
+    pub fn from_bytes(bytes: impl Into<Vec<u8>>) -> Result<Self, ImageError> {
+        Ok(Self::new(std::sync::Arc::new(ImageData::from_bytes(bytes)?)))
+    }
+
+    /// `width` scene units wide, with the height that keeps the image's proportions.
+    pub fn width(mut self, width: f64) -> Self {
+        self.size = DVec2::new(width, width * self.size.y / self.size.x);
+        self
+    }
+
+    /// `height` scene units tall, with the width that keeps the image's proportions.
+    pub fn height(mut self, height: f64) -> Self {
+        self.size = DVec2::new(height * self.size.x / self.size.y, height);
+        self
+    }
+
+    /// Exactly `width` x `height` scene units, stretching the image if needed.
+    pub fn size(mut self, width: f64, height: f64) -> Self {
+        self.size = DVec2::new(width, height);
+        self
+    }
+
+    style_setters!();
+}
+
+impl Node for Image {
+    fn def(&self) -> NodeDef {
+        NodeDef::new(Shape::Image { data: self.data.clone(), size: self.size }, self.props)
+    }
+}
 
 /// A node that draws nothing itself and carries its children: they move, turn, scale and
 /// fade with it. Add children with [`Scene::add_to`](crate::Scene::add_to).
@@ -481,5 +530,25 @@ mod tests {
         let mut props = Props::default();
         props.set(PropertyId::StrokeWidth, Value::Scalar(-2.0));
         assert_eq!(props.stroke_width, 0.0);
+    }
+
+    #[test]
+    fn images_default_to_their_pixel_size_and_keep_proportions() {
+        use crate::image::tests::png_header;
+        let size = |image: Image| match image.def().shape {
+            Shape::Image { size, .. } => size,
+            other => panic!("{other:?}"),
+        };
+        let image = Image::from_bytes(png_header(400, 200)).expect("png");
+        assert_eq!(size(image.clone()), DVec2::new(400.0, 200.0));
+        assert_eq!(size(image.clone().width(100.0)), DVec2::new(100.0, 50.0));
+        assert_eq!(size(image.clone().height(100.0)), DVec2::new(200.0, 100.0));
+        assert_eq!(size(image.clone().size(10.0, 10.0)), DVec2::splat(10.0));
+        let placed = image.at((5.0, 6.0)).opacity(0.5).def();
+        assert_eq!((placed.initial.position, placed.initial.opacity), (DVec2::new(5.0, 6.0), 0.5));
+        assert!(Image::from_bytes(b"nope".to_vec()).is_err());
+        // An image is a rectangle for picking and morphing.
+        let rect = Image::from_bytes(png_header(4, 2)).expect("png").def().shape.to_path();
+        assert_eq!(rect, Shape::Rect { size: DVec2::new(4.0, 2.0) }.to_path());
     }
 }

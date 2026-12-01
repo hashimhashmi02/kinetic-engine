@@ -36,6 +36,8 @@ pub enum Shape {
     Outline { contours: Vec<Vec<DVec2>> },
     /// Nothing: a group draws only its children.
     Group,
+    /// A picture filling a `size` rectangle centred on the origin.
+    Image { data: std::sync::Arc<crate::image::ImageData>, size: DVec2 },
 }
 
 impl Shape {
@@ -58,6 +60,7 @@ impl Shape {
             }
             Self::Line { from, to } => PathData::new().move_to(*from).line_to(*to),
             Self::Group => PathData::new(),
+            Self::Image { size, .. } => rounded_rect(*size, 0.0),
             Self::Path(path) => path.clone(),
             Self::Outline { contours } => {
                 contours.iter().fold(PathData::new(), |path, contour| match contour.split_first() {

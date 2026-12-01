@@ -11,9 +11,11 @@ authors.workspace = true
 workspace = true
 
 [dependencies]
+base64 = "0.23.1"
 glam = { version = "0.34.3", features = ["serde"] }
+imagesize = "0.15.0"
 rustybuzz = "0.20.1"
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.229", features = ["derive", "rc"] }
 serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
 
 [dev-dependencies]

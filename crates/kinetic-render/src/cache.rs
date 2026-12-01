@@ -136,6 +136,10 @@ fn hash_shape(h: &mut DefaultHasher, shape: &Shape) {
             put_vec(h, *to);
         }
         Shape::Group => {}
+        Shape::Image { data, size } => {
+            data.hash().hash(h);
+            put_vec(h, *size);
+        }
         Shape::Path(path) => {
             for el in &path.els {
                 discriminant(el).hash(h);

@@ -7,6 +7,7 @@ pub mod abi;
 pub mod bezier;
 pub mod color;
 pub mod ease;
+pub mod image;
 pub mod lerp;
 pub mod morph;
 pub mod node;
@@ -25,10 +26,11 @@ pub use bezier::CubicBezier;
 pub use color::LinearRgba;
 pub use ease::Ease;
 pub use glam::{DAffine2, DMat2, DVec2};
+pub use image::{ImageData, ImageError, ImageFormat};
 pub use lerp::Lerp;
 pub use node::{
-    Circle, Group, Line, LineCap, LineJoin, Node, NodeDef, NodeId, PathShape, Polygon, PropertyId,
-    Props, Rect, RoundedRect, Star,
+    Circle, Group, Image, Line, LineCap, LineJoin, Node, NodeDef, NodeId, PathShape, Polygon,
+    PropertyId, Props, Rect, RoundedRect, Star,
 };
 pub use path::{Contour, PathData, PathEl};
 pub use scene::{Action, Handle, Scene, Timing};

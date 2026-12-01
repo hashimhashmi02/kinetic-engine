@@ -52,6 +52,13 @@ pub(crate) fn describe(shape: &Shape) -> String {
         }
         Shape::Path(path) => format!("path, {} elements", path.els.len()),
         Shape::Group => "group".into(),
+        Shape::Image { data, size } => format!(
+            "image, {} x {} px, shown {:.1} x {:.1}",
+            data.width(),
+            data.height(),
+            size.x,
+            size.y
+        ),
         Shape::Outline { contours } => {
             let points: usize = contours.iter().map(Vec::len).sum();
             format!("outline, {} contours, {points} points", contours.len())
