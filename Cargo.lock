@@ -1170,6 +1170,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -1392,6 +1394,7 @@ version = "0.0.0"
 dependencies = [
  "ab_glyph_rasterizer",
  "bytemuck",
+ "image",
  "kinetic-core",
  "kinetic-vector",
  "png",

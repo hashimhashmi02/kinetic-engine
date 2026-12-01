@@ -5,7 +5,7 @@ mod common;
 use kinetic_core::color::palette;
 use kinetic_core::{DVec2, LinearRgba};
 use kinetic_render::{
-    render_to_rgba, Frame, Item, Offscreen, RenderError, Renderer, TARGET_FORMAT,
+    render_to_rgba, Frame, Item, Offscreen, Paint, RenderError, Renderer, TARGET_FORMAT,
 };
 use kinetic_vector::{fill, shape};
 
@@ -17,6 +17,7 @@ fn shapes() -> Frame {
         mesh: fill(&path, 0.1).expect("tessellate"),
         color,
         offset: DVec2::new(x, 0.0),
+        paint: Paint::Solid,
     };
     Frame {
         background: palette::ink(),
@@ -65,6 +66,7 @@ fn positive_y_is_up() {
                     .expect("tessellate"),
                 color: palette::WHITE,
                 offset: DVec2::new(0.0, 40.0),
+                paint: Paint::Solid,
             }],
         };
         let image = render_to_rgba(gpu, &mut renderer, W, H, &frame).expect("render");
@@ -100,6 +102,7 @@ fn half_transparent_fill_blends_in_linear_space() {
                     .expect("tessellate"),
                 color: LinearRgba::from_linear(1.0, 1.0, 1.0, 0.5),
                 offset: DVec2::ZERO,
+                paint: Paint::Solid,
             }],
         };
         let image = render_to_rgba(gpu, &mut renderer, W, H, &frame).expect("render");
@@ -130,6 +133,7 @@ fn corner_block(w: u32, h: u32, cols: u32, rows: u32) -> Frame {
             mesh: fill(&shape::rect(DVec2::ZERO, DVec2::new(cols, rows)), 0.1).expect("tessellate"),
             color: palette::WHITE,
             offset: DVec2::new((cols - w) / 2.0, (h - rows) / 2.0),
+            paint: Paint::Solid,
         }],
     }
 }

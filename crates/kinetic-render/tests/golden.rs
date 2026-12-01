@@ -7,7 +7,7 @@ use kinetic_core::{
     Align, Circle, DVec2, Ease, Line, LineCap, LineJoin, LinearRgba, Node, PathData, PathShape,
     Polygon, Rect, Scene, Shape, Star, Text,
 };
-use kinetic_render::{render_to_rgba, Frame, Item, Renderer, TARGET_FORMAT};
+use kinetic_render::{render_to_rgba, Frame, Item, Paint, Renderer, TARGET_FORMAT};
 use kinetic_vector::{fill, shape};
 
 #[test]
@@ -18,6 +18,7 @@ fn first_shapes() {
             mesh: fill(&path, 0.1).expect("tessellate"),
             color,
             offset: DVec2::new(x, 0.0),
+            paint: Paint::Solid,
         };
         let frame = Frame {
             background: palette::ink(),

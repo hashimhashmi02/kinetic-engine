@@ -10,10 +10,13 @@ mod headless;
 mod lower;
 mod pick;
 mod renderer;
+mod textures;
 
 use std::fmt;
 
-use kinetic_core::{DVec2, LinearRgba};
+use std::sync::Arc;
+
+use kinetic_core::{DMat2, DVec2, ImageData, LinearRgba};
 use kinetic_vector::Mesh;
 
 pub use cache::MeshCache;
@@ -27,15 +30,35 @@ pub use wgpu;
 /// space and the stored bytes are what PNG files and ffmpeg expect.
 pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
+/// How an item's triangles are coloured.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Paint {
+    /// The item's colour everywhere.
+    Solid,
+    /// A picture filling a `size` rectangle centred on the node's origin, multiplied by the
+    /// item's colour (white at the node's opacity). `inverse` takes offsets from `offset`
+    /// back into the node's own space, undoing its scale, rotation and shear.
+    Image { data: Arc<ImageData>, size: DVec2, inverse: DMat2 },
+}
+
 /// One filled shape in a frame.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
     /// Geometry in scene units, relative to `offset`.
     pub mesh: Mesh,
-    /// Fill colour.
+    /// Fill colour, or what an image is multiplied by.
     pub color: LinearRgba,
     /// Translation applied to the mesh, in scene units.
     pub offset: DVec2,
+    /// How the triangles are coloured.
+    pub paint: Paint,
+}
+
+impl Item {
+    /// `mesh` filled with `color`, moved by `offset`.
+    pub fn solid(mesh: Mesh, color: LinearRgba, offset: DVec2) -> Self {
+        Self { mesh, color, offset, paint: Paint::Solid }
+    }
 }
 
 /// Everything needed to draw one image.

@@ -3,7 +3,7 @@
 use kinetic_core::{DMat2, DVec2, FrameState, LinearRgba, NodeState, Shape};
 use kinetic_vector::{fill, node_path, stroke, trim, Mesh, StrokeStyle};
 
-use crate::{Frame, Item};
+use crate::{Frame, Item, Paint};
 
 /// One mesh a node needs: its fill, or its outline when `outline` is set.
 #[derive(Debug, Clone, Copy)]
@@ -38,8 +38,12 @@ pub(crate) fn parts(state: &FrameState) -> Vec<(&NodeState, Part<'_>, LinearRgba
         let p = &node.props;
         let transform = node.world.matrix2;
         let base = Part { shape: &node.shape, transform, outline: None };
-        if p.fill.a > 0.0 && !matches!(node.shape, Shape::Line { .. }) {
-            parts.push((node, base, p.fill));
+        match node.shape {
+            // An image has no fill colour: its part is painted with the picture.
+            Shape::Image { .. } => parts.push((node, base, kinetic_core::color::palette::WHITE)),
+            Shape::Line { .. } => {}
+            _ if p.fill.a > 0.0 => parts.push((node, base, p.fill)),
+            _ => {}
         }
         let width = p.stroke_width * transform.determinant().abs().sqrt();
         if width > 0.0 && p.stroke.a > 0.0 {
@@ -55,9 +59,20 @@ pub(crate) fn lower(state: &FrameState, mut mesh_for: impl FnMut(&Part) -> Optio
     let items = parts(state)
         .into_iter()
         .filter_map(|(node, part, color)| {
+            let paint = match (&node.shape, part.outline) {
+                (Shape::Image { data, size }, None) => {
+                    // A node squashed flat shows nothing; its picture cannot be mapped.
+                    let inverse = part.transform.inverse();
+                    if !inverse.is_finite() {
+                        return None;
+                    }
+                    Paint::Image { data: data.clone(), size: *size, inverse }
+                }
+                _ => Paint::Solid,
+            };
             let mesh = mesh_for(&part)?;
             let color = color.with_opacity(node.alpha as f32);
-            Some(Item { mesh, color, offset: node.world.translation })
+            Some(Item { mesh, color, offset: node.world.translation, paint })
         })
         .collect();
     Frame { background: state.background, size: state.size, items }
