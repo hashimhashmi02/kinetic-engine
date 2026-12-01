@@ -22,6 +22,9 @@ pub struct Timeline {
     pub nodes: Vec<NodeDef>,
     /// Tracks sorted by node, then property.
     pub tracks: Vec<Track>,
+    /// The node that is the camera, if the scene has one (see `Scene::camera`).
+    #[serde(default)]
+    pub camera: Option<NodeId>,
 }
 
 /// One node at one moment.
@@ -63,8 +66,20 @@ pub struct FrameState {
     pub time: f64,
     pub size: DVec2,
     pub background: LinearRgba,
-    /// In drawing order.
+    /// In creation order; see [`FrameState::draw_order`] for drawing order.
     pub nodes: Vec<NodeState>,
+    /// Scene space to the frame: the inverse of the camera's placement, so that the
+    /// camera's position lands in the middle of the frame, turned and zoomed as it is.
+    /// The identity without a camera.
+    pub view: DAffine2,
+}
+
+/// Where a camera sits in its parent: at its position, turned by its rotation, and
+/// covering `1 / zoom` of the frame, where its scale is the zoom. Its inverse is the view;
+/// nodes inside the camera are placed relative to the frame and stay fixed on screen.
+fn camera_placement(props: &crate::node::Props) -> DAffine2 {
+    let zoom = props.scale.x.abs().max(1e-6);
+    DAffine2::from_scale_angle_translation(DVec2::splat(1.0 / zoom), props.rotation, props.position)
 }
 
 impl FrameState {
@@ -87,6 +102,11 @@ impl FrameState {
             stack.extend(children[i].iter().rev());
         }
         order
+    }
+
+    /// Where `node` lands in the frame: its world transform seen through the camera.
+    pub fn on_frame(&self, node: &NodeState) -> DAffine2 {
+        self.view * node.world
     }
 
     /// Whether `node` is `ancestor` or lies inside it.
@@ -128,6 +148,7 @@ impl Timeline {
         }
         // Parents come before their children, so one pass in id order resolves every
         // ancestor first. A parent id that is not earlier is treated as no parent.
+        let camera = self.camera.map(|c| c.0 as usize).filter(|&c| c < nodes.len());
         for i in 0..nodes.len() {
             let parent = nodes[i].parent.map(|p| p.0 as usize).filter(|&p| p < i);
             let (world, alpha) = match parent {
@@ -135,10 +156,14 @@ impl Timeline {
                 None => (DAffine2::IDENTITY, 1.0),
             };
             let node = &mut nodes[i];
-            node.world = world * node.local();
+            let local =
+                if camera == Some(i) { camera_placement(&node.props) } else { node.local() };
+            node.world = world * local;
             node.alpha = alpha * node.props.opacity;
         }
-        FrameState { time: t, size: self.size, background: self.background, nodes }
+        let view = camera.map_or(DAffine2::IDENTITY, |c| nodes[c].world.inverse());
+        let view = if view.is_finite() { view } else { DAffine2::IDENTITY };
+        FrameState { time: t, size: self.size, background: self.background, nodes, view }
     }
 }
 
@@ -164,6 +189,7 @@ mod tests {
                 Circle::new(5.0).fill(palette::red()).def(),
             ],
             tracks: vec![track],
+            camera: None,
         }
     }
 
@@ -295,6 +321,86 @@ mod tests {
             assert!(!json.contains("parent"));
             let back: Timeline = serde_json::from_str(&json).expect("decode");
             assert_eq!(back, timeline());
+        }
+    }
+
+    mod camera {
+        use super::*;
+        use crate::node::Rect;
+        use crate::scene::Scene;
+
+        fn close(a: DVec2, b: DVec2) -> bool {
+            (a - b).length() < 1e-9
+        }
+
+        #[test]
+        fn without_a_camera_the_view_is_the_identity() {
+            assert_eq!(timeline().evaluate(0.5).view, DAffine2::IDENTITY);
+        }
+
+        #[test]
+        fn the_camera_pans_zooms_and_turns_the_view() {
+            let mut s = Scene::new();
+            let dot = s.add(Circle::new(1.0).at((100.0, 0.0)));
+            let camera = s.camera();
+            s.play(
+                crate::scene::Action::all([
+                    camera.pan_to((100.0, 0.0)),
+                    camera.zoom_to(2.0),
+                    camera.rotate_to(std::f64::consts::FRAC_PI_2),
+                ]),
+                (1.0, Ease::Linear),
+            );
+            let tl = s.build();
+            assert_eq!(tl.camera, Some(camera.id()));
+            assert_eq!(tl.evaluate(0.0).view, DAffine2::IDENTITY);
+            let end = tl.evaluate(1.0);
+            let on_frame = |p: DVec2| end.view.transform_point2(p);
+            // The camera's point is mid-frame; 10 units to its right appear 20 units away,
+            // and turned a quarter the other way, since the camera turned left.
+            assert!(close(on_frame(DVec2::new(100.0, 0.0)), DVec2::ZERO));
+            assert!(
+                close(on_frame(DVec2::new(110.0, 0.0)), DVec2::new(0.0, -20.0)),
+                "{}",
+                on_frame(DVec2::new(110.0, 0.0))
+            );
+            assert!(close(end.on_frame(&end.nodes[dot.id().0 as usize]).translation, DVec2::ZERO));
+        }
+
+        #[test]
+        fn nodes_inside_the_camera_stay_put_on_screen() {
+            let mut s = Scene::new();
+            let camera = s.camera();
+            let title = s.add_to(&camera, Rect::new(10.0, 10.0).at((0.0, -300.0)));
+            s.play(
+                crate::scene::Action::all([camera.pan_to((500.0, 200.0)), camera.zoom_to(3.0)]),
+                1.0,
+            );
+            let tl = s.build();
+            for t in [0.0, 0.5, 1.0] {
+                let frame = tl.evaluate(t);
+                let placed = frame.on_frame(&frame.nodes[title.id().0 as usize]);
+                assert!(close(placed.translation, DVec2::new(0.0, -300.0)), "at {t}");
+                assert!((placed.matrix2.determinant() - 1.0).abs() < 1e-9, "unscaled at {t}");
+            }
+        }
+
+        #[test]
+        fn asking_twice_gives_the_same_camera() {
+            let mut s = Scene::new();
+            let a = s.camera();
+            let b = s.camera();
+            assert_eq!(a, b);
+            assert_eq!(s.build().nodes.len(), 1);
+        }
+
+        #[test]
+        fn a_zero_zoom_cannot_break_the_view() {
+            let mut s = Scene::new();
+            let camera = s.camera();
+            s.play(camera.zoom_to(0.0), 1.0);
+            let view = s.build().evaluate(1.0).view;
+            assert!(view.is_finite());
         }
     }
 }

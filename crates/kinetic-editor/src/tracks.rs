@@ -111,6 +111,15 @@ pub(crate) fn node_name(id: NodeId, shape: &Shape) -> String {
     format!("#{} {kind}", id.0)
 }
 
+/// A node's name in `timeline`: as [`node_name`], except that the camera is called one.
+pub(crate) fn name_in(timeline: &Timeline, id: NodeId) -> String {
+    match timeline.nodes.get(id.0 as usize) {
+        _ if timeline.camera == Some(id) => format!("#{} Camera", id.0),
+        Some(def) => node_name(id, &def.shape),
+        None => format!("#{}", id.0),
+    }
+}
+
 /// The name a property is shown under.
 pub(crate) fn property_name(property: PropertyId) -> &'static str {
     match property {
@@ -226,9 +235,7 @@ pub(crate) fn show(
                     ui.visuals().selection.bg_fill.gamma_multiply(0.35),
                 );
             }
-            let name = timeline.map_or(String::new(), |t| {
-                node_name(track.node, &t.nodes[track.node.0 as usize].shape)
-            });
+            let name = timeline.map_or(String::new(), |t| name_in(t, track.node));
             let label = format!("{name} · {}", property_name(track.property));
             let clicked = ui
                 .put(
@@ -361,6 +368,12 @@ mod tests {
     #[test]
     fn names_say_what_a_row_is() {
         assert_eq!(node_name(NodeId(3), &Shape::Circle { radius: 1.0 }), "#3 Circle");
+        let mut s = kinetic_core::Scene::new();
+        s.add(kinetic_core::Circle::new(1.0));
+        let camera = s.camera();
+        let tl = s.build();
+        assert_eq!(name_in(&tl, camera.id()), "#1 Camera");
+        assert_eq!(name_in(&tl, NodeId(0)), "#0 Circle");
         assert_eq!(property_name(PropertyId::StrokeWidth), "stroke width");
     }
 

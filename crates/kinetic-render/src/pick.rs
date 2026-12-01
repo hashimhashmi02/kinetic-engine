@@ -5,7 +5,8 @@ use kinetic_vector::Mesh;
 
 use crate::lower::{parts, tessellate};
 
-/// The topmost node drawn at `point` (scene units), if any.
+/// The topmost node drawn at `point`, in frame units (scene units seen through the camera),
+/// if any.
 ///
 /// A point exactly inside a node's fill or outline wins; failing that, the topmost node
 /// within `slop` scene units of the point, so thin lines can be clicked. `tolerance` is
@@ -15,7 +16,7 @@ pub fn pick(state: &FrameState, point: DVec2, slop: f64, tolerance: f64) -> Opti
     let meshes: Vec<_> = parts(state)
         .into_iter()
         .filter_map(|(node, part, _)| {
-            Some((node.id, tessellate(&part, tolerance)?, node.world.translation))
+            Some((node.id, tessellate(&part, tolerance)?, state.on_frame(node).translation))
         })
         .collect();
     let within = |limit: f64| {
@@ -29,7 +30,7 @@ pub fn pick(state: &FrameState, point: DVec2, slop: f64, tolerance: f64) -> Opti
 }
 
 /// The smallest axis-aligned rectangle around everything `node` draws, its children
-/// included, as (min, max) in scene units. `None` if it draws nothing.
+/// included, as (min, max) in frame units. `None` if it draws nothing.
 pub fn bounds(state: &FrameState, node: NodeId, tolerance: f64) -> Option<(DVec2, DVec2)> {
     let mut found: Option<(DVec2, DVec2)> = None;
     for (owner, part, _) in parts(state) {
@@ -38,7 +39,8 @@ pub fn bounds(state: &FrameState, node: NodeId, tolerance: f64) -> Option<(DVec2
         }
         let Some(mesh) = tessellate(&part, tolerance) else { continue };
         for v in &mesh.vertices {
-            let v = DVec2::new(f64::from(v[0]), f64::from(v[1])) + owner.world.translation;
+            let v =
+                DVec2::new(f64::from(v[0]), f64::from(v[1])) + state.on_frame(owner).translation;
             found = Some(match found {
                 Some((min, max)) => (min.min(v), max.max(v)),
                 None => (v, v),

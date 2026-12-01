@@ -3,7 +3,7 @@
 
 use kinetic_core::{LinearRgba, NodeId, NodeState, PropertyId, Shape, Timeline};
 
-use crate::tracks::{curve_name, node_name, property_name};
+use crate::tracks::{curve_name, name_in, property_name};
 
 /// One property as the inspector shows it.
 #[derive(Debug, Clone, PartialEq)]
@@ -94,8 +94,8 @@ pub(crate) fn show(
         ui.weak("Click a shape in the viewport, or a row in the timeline, to inspect it.");
         return;
     };
-    let def = &timeline.nodes[node.id.0 as usize];
-    ui.label(egui::RichText::new(node_name(node.id, &def.shape)).strong());
+
+    ui.label(egui::RichText::new(name_in(timeline, node.id)).strong());
     ui.weak(format!("at {time:.2} s"));
     ui.add_space(6.0);
 

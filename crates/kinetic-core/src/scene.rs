@@ -19,7 +19,7 @@ use glam::DVec2;
 use crate::bezier::CubicBezier;
 use crate::color::{palette, LinearRgba};
 use crate::ease::Ease;
-use crate::node::{Node, NodeDef, NodeId, PropertyId};
+use crate::node::{Group, Node, NodeDef, NodeId, PropertyId};
 use crate::spring::Spring;
 use crate::timeline::Timeline;
 use crate::track::{Curve, Track};
@@ -154,6 +154,7 @@ pub struct Scene {
     tracks: Vec<Track>,
     /// Texts added with `add_text`, indexed by `TextHandle`.
     texts: Vec<TextState>,
+    camera: Option<NodeId>,
     cursor: f64,
     end: f64,
 }
@@ -173,6 +174,7 @@ impl Scene {
             nodes: Vec::new(),
             tracks: Vec::new(),
             texts: Vec::new(),
+            camera: None,
             cursor: 0.0,
             end: 0.0,
         }
@@ -267,7 +269,43 @@ impl Scene {
             duration: self.end.max(self.cursor),
             nodes: self.nodes,
             tracks: self.tracks,
+            camera: self.camera,
         }
+    }
+
+    /// The scene's camera, made the first time this is called. Its position is the scene
+    /// point at the middle of the frame, its rotation turns the view, and its scale is the
+    /// zoom: 2 shows everything twice as large. Animate it with [`Handle::pan_to`],
+    /// [`Handle::zoom_to`] and `rotate_to`. Nodes added to the camera with
+    /// [`Scene::add_to`] are placed in frame coordinates and stay put on screen, like
+    /// titles over a moving shot.
+    pub fn camera(&mut self) -> Handle<Camera> {
+        let id = match self.camera {
+            Some(id) => id,
+            None => {
+                let id = NodeId(self.nodes.len() as u32);
+                self.nodes.push(Group::new().def());
+                self.camera = Some(id);
+                id
+            }
+        };
+        Handle { id, kind: PhantomData }
+    }
+}
+
+/// Marks a [`Handle`] to the scene's camera.
+#[derive(Debug)]
+pub enum Camera {}
+
+impl Handle<Camera> {
+    /// Moves the camera so `point` is in the middle of the frame.
+    pub fn pan_to(&self, point: impl Into<DVec2>) -> Action {
+        self.move_to(point)
+    }
+
+    /// Zooms to `zoom`: 1 shows the scene at its size, 2 twice as large.
+    pub fn zoom_to(&self, zoom: f64) -> Action {
+        Action::set(self.id, PropertyId::Scale, Value::Vec2(DVec2::splat(zoom)))
     }
 }
 

@@ -33,7 +33,7 @@ pub use node::{
     PropertyId, Props, Rect, RoundedRect, Star,
 };
 pub use path::{Contour, PathData, PathEl};
-pub use scene::{Action, Handle, Scene, Timing};
+pub use scene::{Action, Camera, Handle, Scene, Timing};
 pub use scene::{Glyph, TextHandle};
 pub use shape::Shape;
 pub use spring::{spring, Spring};

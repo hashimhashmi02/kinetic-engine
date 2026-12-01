@@ -368,7 +368,7 @@ impl Editor {
                         let handle = egui::Rect::from_center_size(corner, egui::vec2(6.0, 6.0));
                         painter.rect_filled(handle, 1.0, SELECTION);
                     }
-                    let name = tracks::node_name(id, &timeline.nodes[id.0 as usize].shape);
+                    let name = tracks::name_in(timeline, id);
                     painter.text(
                         outline.left_top() + egui::vec2(0.0, -4.0),
                         egui::Align2::LEFT_BOTTOM,

@@ -36,7 +36,8 @@ pub(crate) fn parts(state: &FrameState) -> Vec<(&NodeState, Part<'_>, LinearRgba
             continue;
         }
         let p = &node.props;
-        let transform = node.world.matrix2;
+        // Seen through the camera, so curves are flattened for how large they appear.
+        let transform = state.on_frame(node).matrix2;
         let base = Part { shape: &node.shape, transform, outline: None };
         match node.shape {
             // An image has no fill colour: its part is painted with the picture.
@@ -72,7 +73,7 @@ pub(crate) fn lower(state: &FrameState, mut mesh_for: impl FnMut(&Part) -> Optio
             };
             let mesh = mesh_for(&part)?;
             let color = color.with_opacity(node.alpha as f32);
-            Some(Item { mesh, color, offset: node.world.translation, paint })
+            Some(Item { mesh, color, offset: state.on_frame(node).translation, paint })
         })
         .collect();
     Frame { background: state.background, size: state.size, items }
@@ -200,5 +201,22 @@ mod tests {
         let g = s.add(Group::new().opacity(0.0));
         s.add_to(&g, Circle::new(10.0));
         assert!(Frame::from_state(&s.build().evaluate(0.0), 0.1).items.is_empty());
+    }
+
+    #[test]
+    fn the_camera_zooms_into_the_scene_before_tessellation() {
+        let mut s = Scene::new();
+        s.add(Circle::new(10.0).fill(palette::red()).at((50.0, 0.0)));
+        let camera = s.camera();
+        s.play(kinetic_core::Action::all([camera.pan_to((50.0, 0.0)), camera.zoom_to(4.0)]), 1.0);
+        let tl = s.build();
+        let frame = Frame::from_state(&tl.evaluate(1.0), 0.1);
+        // Centred, and four times wider: sixteen times the area, flattened at frame scale.
+        assert_eq!(frame.items[0].offset, kinetic_core::DVec2::ZERO);
+        let area = frame.items[0].mesh.area();
+        // Flattened to 0.1 frame units the polygon loses about 13 of the 5027; flattened in
+        // scene units and then zoomed it would lose about 67.
+        let exact = 1600.0 * std::f64::consts::PI;
+        assert!(area < exact && area > exact - 30.0, "{area}");
     }
 }
