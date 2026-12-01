@@ -40,11 +40,6 @@ impl TextureCache {
         Self { layout, sampler, white, images: HashMap::new(), draws: 0, decoded: 0 }
     }
 
-    /// The bind group for non-image items.
-    pub fn white(&self) -> &wgpu::BindGroup {
-        &self.white
-    }
-
     /// Starts a draw: textures unused for a while are dropped.
     pub fn begin(&mut self) {
         self.draws += 1;
@@ -70,9 +65,10 @@ impl TextureCache {
         self.images.insert(image.hash(), Texture { bind_group, last_used: now });
     }
 
-    /// The bind group for `image`, which [`Self::prepare`] must have seen this draw.
-    pub fn get(&self, image: &ImageData) -> &wgpu::BindGroup {
-        self.images.get(&image.hash()).map_or(&self.white, |t| &t.bind_group)
+    /// The bind group for the image with `hash`, which [`Self::prepare`] must have seen
+    /// this draw, or the white texture for `None`.
+    pub fn get(&self, hash: Option<u64>) -> &wgpu::BindGroup {
+        hash.and_then(|h| self.images.get(&h)).map_or(&self.white, |t| &t.bind_group)
     }
 
     /// Images decoded since the cache was made.

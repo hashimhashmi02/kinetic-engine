@@ -27,6 +27,7 @@ fn first_shapes() {
                 item(shape::circle(DVec2::ZERO, 40.0), palette::blue(), -56.0),
                 item(shape::rect(DVec2::ZERO, DVec2::new(84.0, 60.0)), palette::amber(), 62.0),
             ],
+            layers: Vec::new(),
         };
         let mut renderer = Renderer::new(&gpu.device, TARGET_FORMAT);
         let image = render_to_rgba(gpu, &mut renderer, w, h, &frame).expect("render");
@@ -56,6 +57,7 @@ fn morph_strip(name: &str, from: impl Node, to: impl Node) {
             background: palette::ink(),
             size: DVec2::new(f64::from(w), f64::from(h)),
             items,
+            layers: Vec::new(),
         };
         let mut renderer = Renderer::new(&gpu.device, TARGET_FORMAT);
         let image = render_to_rgba(gpu, &mut renderer, w, h, &frame).expect("render");
@@ -149,7 +151,7 @@ fn outlines() {
 /// Renders `items` on the ink background at one scene unit per pixel and checks them.
 fn golden_frame(name: &str, size: DVec2, items: Vec<Item>) {
     common::with_gpu(|gpu| {
-        let frame = Frame { background: palette::ink(), size, items };
+        let frame = Frame { background: palette::ink(), size, items, layers: Vec::new() };
         let (w, h) = (size.x as u32, size.y as u32);
         let mut renderer = Renderer::new(&gpu.device, TARGET_FORMAT);
         let image = render_to_rgba(gpu, &mut renderer, w, h, &frame).expect("render");

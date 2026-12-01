@@ -137,9 +137,12 @@ impl Editor {
                 // Flatten curves to a quarter of a pixel at the current zoom.
                 meshes.frame(&state, 0.25 / projection.per_unit)
             }
-            None => {
-                Frame { background: palette::ink(), size: self.scene_size(), items: Vec::new() }
-            }
+            None => Frame {
+                background: palette::ink(),
+                size: self.scene_size(),
+                items: Vec::new(),
+                layers: Vec::new(),
+            },
         };
         // The renderer shows a rectangle centred on the origin: move the scene so the
         // camera's centre lands there.

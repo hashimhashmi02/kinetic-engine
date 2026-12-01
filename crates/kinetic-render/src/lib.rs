@@ -9,6 +9,7 @@ mod gpu;
 mod headless;
 mod lower;
 mod pick;
+mod post;
 mod renderer;
 mod textures;
 
@@ -61,6 +62,23 @@ impl Item {
     }
 }
 
+/// A stretch of a frame's items drawn on a layer of its own, changed, and put back in its
+/// place: how blur and glow apply to a node and its children, or to the whole frame.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Layer {
+    /// The first item on the layer.
+    pub start: usize,
+    /// One past the last item. Layers either nest or do not overlap.
+    pub end: usize,
+    /// Gaussian blur: the standard deviation in frame units; 0 for none.
+    pub blur: f64,
+    /// Glow: a blurred copy of the layer added on top, this many times as bright; 0 for
+    /// none.
+    pub glow: f64,
+    /// How far the glow spreads: its standard deviation in frame units.
+    pub glow_radius: f64,
+}
+
 /// Everything needed to draw one image.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Frame {
@@ -70,6 +88,8 @@ pub struct Frame {
     pub size: DVec2,
     /// Shapes, drawn in order, later ones on top.
     pub items: Vec<Item>,
+    /// Stretches of `items` drawn on layers of their own.
+    pub layers: Vec<Layer>,
 }
 
 /// Something went wrong while setting up the GPU or reading pixels back.

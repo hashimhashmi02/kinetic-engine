@@ -76,7 +76,7 @@ pub(crate) fn lower(state: &FrameState, mut mesh_for: impl FnMut(&Part) -> Optio
             Some(Item { mesh, color, offset: state.on_frame(node).translation, paint })
         })
         .collect();
-    Frame { background: state.background, size: state.size, items }
+    Frame { background: state.background, size: state.size, items, layers: Vec::new() }
 }
 
 impl Frame {

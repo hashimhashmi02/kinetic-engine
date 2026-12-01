@@ -26,6 +26,7 @@ fn shapes() -> Frame {
             item(shape::circle(DVec2::ZERO, 40.0), palette::blue(), -56.0),
             item(shape::rect(DVec2::ZERO, DVec2::new(84.0, 60.0)), palette::amber(), 62.0),
         ],
+        layers: Vec::new(),
     }
 }
 
@@ -68,6 +69,7 @@ fn positive_y_is_up() {
                 offset: DVec2::new(0.0, 40.0),
                 paint: Paint::Solid,
             }],
+            layers: Vec::new(),
         };
         let image = render_to_rgba(gpu, &mut renderer, W, H, &frame).expect("render");
         assert_eq!(pixel(&image, 128, 72 - 40), [255, 255, 255, 255]);
@@ -104,6 +106,7 @@ fn half_transparent_fill_blends_in_linear_space() {
                 offset: DVec2::ZERO,
                 paint: Paint::Solid,
             }],
+            layers: Vec::new(),
         };
         let image = render_to_rgba(gpu, &mut renderer, W, H, &frame).expect("render");
         // 50% linear white over black is sRGB 188, not 128.
@@ -135,6 +138,7 @@ fn corner_block(w: u32, h: u32, cols: u32, rows: u32) -> Frame {
             offset: DVec2::new((cols - w) / 2.0, (h - rows) / 2.0),
             paint: Paint::Solid,
         }],
+        layers: Vec::new(),
     }
 }
 
