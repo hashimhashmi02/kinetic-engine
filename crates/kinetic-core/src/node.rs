@@ -129,14 +129,24 @@ impl Props {
     }
 }
 
-/// A node as created: its shape and the values its properties start with.
+/// A node as created: its shape, the values its properties start with, and the node it
+/// belongs to, if any.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NodeDef {
     pub shape: Shape,
     pub initial: Props,
+    /// The group (or any node) this one moves, turns, scales and fades with. Always
+    /// created before this node, so its id is smaller.
+    #[serde(default)]
+    pub parent: Option<NodeId>,
 }
 
 impl NodeDef {
+    /// A node with no parent.
+    pub fn new(shape: Shape, initial: Props) -> Self {
+        Self { shape, initial, parent: None }
+    }
+
     /// The starting value of any property, the shape included.
     pub fn get(&self, property: PropertyId) -> Value {
         match self.initial.get(property) {
@@ -197,10 +207,69 @@ macro_rules! style_setters {
             self.props.opacity = opacity.clamp(0.0, 1.0);
             self
         }
+
+        $crate::node::transform_setters!();
+    };
+}
+
+macro_rules! transform_setters {
+    () => {
+        /// Sets the starting scale, the same on both axes.
+        pub fn scale(mut self, factor: f64) -> Self {
+            self.props.scale = DVec2::splat(factor);
+            self
+        }
+
+        /// Sets the starting scale per axis.
+        pub fn scale_xy(mut self, factors: impl Into<DVec2>) -> Self {
+            self.props.scale = factors.into();
+            self
+        }
+
+        /// Sets the starting rotation, in radians counter-clockwise.
+        pub fn rotation(mut self, radians: f64) -> Self {
+            self.props.rotation = radians;
+            self
+        }
     };
 }
 
 pub(crate) use style_setters;
+pub(crate) use transform_setters;
+
+/// A node that draws nothing itself and carries its children: they move, turn, scale and
+/// fade with it. Add children with [`Scene::add_to`](crate::Scene::add_to).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Group {
+    props: Props,
+}
+
+impl Group {
+    /// An empty group at the origin.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets the starting position of the group's origin.
+    pub fn at(mut self, position: impl Into<DVec2>) -> Self {
+        self.props.position = position.into();
+        self
+    }
+
+    /// Sets the starting opacity; children's opacities are multiplied by it.
+    pub fn opacity(mut self, opacity: f64) -> Self {
+        self.props.opacity = opacity.clamp(0.0, 1.0);
+        self
+    }
+
+    transform_setters!();
+}
+
+impl Node for Group {
+    fn def(&self) -> NodeDef {
+        NodeDef::new(Shape::Group, self.props)
+    }
+}
 
 /// A circle node.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -220,7 +289,7 @@ impl Circle {
 
 impl Node for Circle {
     fn def(&self) -> NodeDef {
-        NodeDef { shape: Shape::Circle { radius: self.radius }, initial: self.props }
+        NodeDef::new(Shape::Circle { radius: self.radius }, self.props)
     }
 }
 
@@ -242,7 +311,7 @@ impl Rect {
 
 impl Node for Rect {
     fn def(&self) -> NodeDef {
-        NodeDef { shape: Shape::Rect { size: self.size }, initial: self.props }
+        NodeDef::new(Shape::Rect { size: self.size }, self.props)
     }
 }
 
@@ -262,7 +331,7 @@ macro_rules! shape_node {
         impl Node for $name {
             fn def(&self) -> NodeDef {
                 let Self { $($field,)* props } = self.clone();
-                NodeDef { shape: $shape, initial: props }
+                NodeDef::new($shape, props)
             }
         }
     };

@@ -101,7 +101,7 @@ A milestone is done when every box is ticked, `verify` passes, and the tag is pu
 
 ## M8 — Effects and scene features (`v0.8.0`)
 
-- [ ] Groups with inherited transform and opacity
+- [x] Groups with inherited transform and opacity
 - [ ] Image nodes (PNG, JPEG) with texture cache
 - [ ] Camera: pan, zoom, rotate as animatable properties
 - [ ] Post stack infrastructure (ping-pong targets)

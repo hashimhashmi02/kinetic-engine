@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::mem::discriminant;
 
-use kinetic_core::{DVec2, FrameState, PathEl, Shape};
+use kinetic_core::{DMat2, DVec2, FrameState, PathEl, Shape};
 use kinetic_vector::{Mesh, StrokeStyle};
 
 use crate::lower::{lower, tessellate, Part};
@@ -15,8 +15,7 @@ use crate::Frame;
 #[derive(Debug, Clone, PartialEq)]
 struct Key {
     shape: Shape,
-    scale: DVec2,
-    rotation: f64,
+    transform: DMat2,
     outline: Option<(StrokeStyle, DVec2)>,
     tolerance: f64,
 }
@@ -25,8 +24,7 @@ impl Key {
     fn new(part: &Part, tolerance: f64) -> Self {
         Key {
             shape: part.shape.clone(),
-            scale: part.scale,
-            rotation: part.rotation,
+            transform: part.transform,
             outline: part.outline,
             tolerance,
         }
@@ -34,8 +32,7 @@ impl Key {
 
     fn matches(&self, part: &Part, tolerance: f64) -> bool {
         self.shape == *part.shape
-            && self.scale == part.scale
-            && self.rotation == part.rotation
+            && self.transform == part.transform
             && self.outline == part.outline
             && self.tolerance == tolerance
     }
@@ -138,6 +135,7 @@ fn hash_shape(h: &mut DefaultHasher, shape: &Shape) {
             put_vec(h, *from);
             put_vec(h, *to);
         }
+        Shape::Group => {}
         Shape::Path(path) => {
             for el in &path.els {
                 discriminant(el).hash(h);
@@ -170,8 +168,8 @@ fn hash_shape(h: &mut DefaultHasher, shape: &Shape) {
 fn geometry_hash(part: &Part, tolerance: f64) -> u64 {
     let mut h = DefaultHasher::new();
     hash_shape(&mut h, part.shape);
-    put_vec(&mut h, part.scale);
-    put(&mut h, part.rotation);
+    put_vec(&mut h, part.transform.x_axis);
+    put_vec(&mut h, part.transform.y_axis);
     put(&mut h, tolerance);
     if let Some((style, trim)) = part.outline {
         put(&mut h, style.width);
@@ -252,7 +250,11 @@ mod tests {
     #[test]
     fn equal_values_hash_equally() {
         let shape = Shape::Circle { radius: 0.0 };
-        let part = |rotation| Part { shape: &shape, scale: DVec2::ONE, rotation, outline: None };
+        let part = |shear| Part {
+            shape: &shape,
+            transform: DMat2::from_cols(DVec2::X, DVec2::new(shear, 1.0)),
+            outline: None,
+        };
         assert_eq!(geometry_hash(&part(0.0), 0.1), geometry_hash(&part(-0.0), 0.1));
     }
 }

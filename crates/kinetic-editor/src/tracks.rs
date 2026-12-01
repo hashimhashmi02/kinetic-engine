@@ -105,6 +105,7 @@ pub(crate) fn node_name(id: NodeId, shape: &Shape) -> String {
         Shape::Line { .. } => "Line",
         Shape::Path(_) => "Path",
         Shape::Outline { .. } => "Outline",
+        Shape::Group => "Group",
     };
     format!("#{} {kind}", id.0)
 }

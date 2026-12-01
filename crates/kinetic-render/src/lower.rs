@@ -1,6 +1,6 @@
 //! Turning an evaluated scene into something drawable.
 
-use kinetic_core::{DVec2, FrameState, LinearRgba, NodeState, Shape};
+use kinetic_core::{DMat2, DVec2, FrameState, LinearRgba, NodeState, Shape};
 use kinetic_vector::{fill, node_path, stroke, trim, Mesh, StrokeStyle};
 
 use crate::{Frame, Item};
@@ -9,15 +9,15 @@ use crate::{Frame, Item};
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Part<'a> {
     pub shape: &'a Shape,
-    pub scale: DVec2,
-    pub rotation: f64,
+    /// Scale, rotation and shear, from the node and its groups.
+    pub transform: DMat2,
     /// The stroke style, its width already scaled, and the (start, end) trim.
     pub outline: Option<(StrokeStyle, DVec2)>,
 }
 
 /// Tessellates one part. `None` when the path collapsed to nothing.
 pub(crate) fn tessellate(part: &Part, tolerance: f64) -> Option<Mesh> {
-    let path = node_path(part.shape, part.scale, part.rotation);
+    let path = node_path(part.shape, part.transform);
     let mesh = match part.outline {
         None => fill(&path, tolerance),
         Some((style, t)) => stroke(&trim(&path, t.x, t.y), &style, tolerance),
@@ -30,13 +30,18 @@ pub(crate) fn tessellate(part: &Part, tolerance: f64) -> Option<Mesh> {
 /// this, so what can be clicked is exactly what is drawn.
 pub(crate) fn parts(state: &FrameState) -> Vec<(&NodeState, Part<'_>, LinearRgba)> {
     let mut parts = Vec::new();
-    for node in state.nodes.iter().filter(|node| node.props.opacity > 0.0) {
+    for node in state.draw_order().into_iter().map(|i| &state.nodes[i]) {
+        // A group draws nothing itself; its children follow it in the draw order.
+        if node.alpha <= 0.0 || matches!(node.shape, Shape::Group) {
+            continue;
+        }
         let p = &node.props;
-        let base = Part { shape: &node.shape, scale: p.scale, rotation: p.rotation, outline: None };
+        let transform = node.world.matrix2;
+        let base = Part { shape: &node.shape, transform, outline: None };
         if p.fill.a > 0.0 && !matches!(node.shape, Shape::Line { .. }) {
             parts.push((node, base, p.fill));
         }
-        let width = p.stroke_width * (p.scale.x * p.scale.y).abs().sqrt();
+        let width = p.stroke_width * transform.determinant().abs().sqrt();
         if width > 0.0 && p.stroke.a > 0.0 {
             let style = StrokeStyle { width, cap: p.cap, join: p.join };
             parts.push((node, Part { outline: Some((style, p.trim)), ..base }, p.stroke));
@@ -51,8 +56,8 @@ pub(crate) fn lower(state: &FrameState, mut mesh_for: impl FnMut(&Part) -> Optio
         .into_iter()
         .filter_map(|(node, part, color)| {
             let mesh = mesh_for(&part)?;
-            let color = color.with_opacity(node.props.opacity as f32);
-            Some(Item { mesh, color, offset: node.props.position })
+            let color = color.with_opacity(node.alpha as f32);
+            Some(Item { mesh, color, offset: node.world.translation })
         })
         .collect();
     Frame { background: state.background, size: state.size, items }
@@ -154,6 +159,31 @@ mod tests {
     fn transparent_fill_is_skipped() {
         let mut s = Scene::new();
         s.add(Rect::new(4.0, 4.0).fill(kinetic_core::LinearRgba::TRANSPARENT));
+        assert!(Frame::from_state(&s.build().evaluate(0.0), 0.1).items.is_empty());
+    }
+
+    #[test]
+    fn grouped_nodes_draw_where_their_group_puts_them() {
+        use kinetic_core::Group;
+        let mut s = Scene::new();
+        let g = s.add(Group::new().at((100.0, 50.0)).scale(2.0).opacity(0.5));
+        s.add_to(&g, Rect::new(10.0, 10.0).fill(palette::red()).at((5.0, 0.0)));
+        s.add(Circle::new(1.0).fill(palette::blue()));
+        let frame = Frame::from_state(&s.build().evaluate(0.0), 0.1);
+        // The group draws nothing; its child comes first, in place, doubled and half faded.
+        assert_eq!(frame.items.len(), 2);
+        assert_eq!(frame.items[0].offset, kinetic_core::DVec2::new(110.0, 50.0));
+        assert!((frame.items[0].mesh.area() - 400.0).abs() < 1e-6);
+        assert_eq!(frame.items[0].color, palette::red().with_opacity(0.5));
+        assert_eq!(frame.items[1].color, palette::blue());
+    }
+
+    #[test]
+    fn a_faded_group_hides_its_children() {
+        use kinetic_core::Group;
+        let mut s = Scene::new();
+        let g = s.add(Group::new().opacity(0.0));
+        s.add_to(&g, Circle::new(10.0));
         assert!(Frame::from_state(&s.build().evaluate(0.0), 0.1).items.is_empty());
     }
 }

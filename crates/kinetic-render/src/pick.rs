@@ -15,7 +15,7 @@ pub fn pick(state: &FrameState, point: DVec2, slop: f64, tolerance: f64) -> Opti
     let meshes: Vec<_> = parts(state)
         .into_iter()
         .filter_map(|(node, part, _)| {
-            Some((node.id, tessellate(&part, tolerance)?, node.props.position))
+            Some((node.id, tessellate(&part, tolerance)?, node.world.translation))
         })
         .collect();
     let within = |limit: f64| {
@@ -28,17 +28,17 @@ pub fn pick(state: &FrameState, point: DVec2, slop: f64, tolerance: f64) -> Opti
     within(0.0).or_else(|| within(slop.max(0.0)))
 }
 
-/// The smallest axis-aligned rectangle around everything `node` draws, as (min, max) in
-/// scene units. `None` if the node draws nothing.
+/// The smallest axis-aligned rectangle around everything `node` draws, its children
+/// included, as (min, max) in scene units. `None` if it draws nothing.
 pub fn bounds(state: &FrameState, node: NodeId, tolerance: f64) -> Option<(DVec2, DVec2)> {
     let mut found: Option<(DVec2, DVec2)> = None;
     for (owner, part, _) in parts(state) {
-        if owner.id != node {
+        if !state.is_within(owner.id, node) {
             continue;
         }
         let Some(mesh) = tessellate(&part, tolerance) else { continue };
         for v in &mesh.vertices {
-            let v = DVec2::new(f64::from(v[0]), f64::from(v[1])) + owner.props.position;
+            let v = DVec2::new(f64::from(v[0]), f64::from(v[1])) + owner.world.translation;
             found = Some(match found {
                 Some((min, max)) => (min.min(v), max.max(v)),
                 None => (v, v),
@@ -140,5 +140,21 @@ mod tests {
         assert_eq!(triangle_distance(DVec2::new(1.0, 1.0), a, b, c), 0.0);
         assert_eq!(triangle_distance(DVec2::new(-3.0, 5.0), a, b, c), 3.0);
         assert!((triangle_distance(DVec2::new(10.0, 10.0), a, b, c) - 50f64.sqrt()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn picking_and_bounds_follow_groups() {
+        use kinetic_core::Group;
+        let mut s = Scene::new();
+        let g = s.add(Group::new().at((100.0, 0.0)).rotation(std::f64::consts::FRAC_PI_2));
+        let bar = s.add_to(&g, Rect::new(40.0, 10.0).at((20.0, 0.0)));
+        s.add_to(&g, Circle::new(5.0).at((-20.0, 0.0)));
+        let state = s.build().evaluate(0.0);
+        // Turned a quarter, the bar stands upright above the group's origin.
+        assert_eq!(pick(&state, DVec2::new(100.0, 35.0), 0.0, 0.1), Some(bar.id()));
+        assert_eq!(pick(&state, DVec2::new(120.0, 0.0), 0.0, 0.1), None);
+        let (min, max) = bounds(&state, g.id(), 0.01).expect("the group draws its children");
+        assert!((min - DVec2::new(95.0, -25.0)).length() < 0.05, "{min}");
+        assert!((max - DVec2::new(105.0, 40.0)).length() < 0.05, "{max}");
     }
 }

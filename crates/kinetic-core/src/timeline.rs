@@ -1,6 +1,6 @@
 //! A compiled scene: nodes, tracks, and evaluation at any time.
 
-use glam::DVec2;
+use glam::{DAffine2, DVec2};
 use serde::{Deserialize, Serialize};
 
 use crate::color::LinearRgba;
@@ -29,7 +29,22 @@ pub struct Timeline {
 pub struct NodeState {
     pub id: NodeId,
     pub shape: Shape,
+    /// The node's own properties, relative to its parent.
     pub props: Props,
+    pub parent: Option<NodeId>,
+    /// Node space to scene space: the parent's transform, then the node's position,
+    /// rotation and scale.
+    pub world: DAffine2,
+    /// The node's opacity times every ancestor's.
+    pub alpha: f64,
+}
+
+impl NodeState {
+    /// The node's own transform: scale, then rotate, then move to its position.
+    pub fn local(&self) -> DAffine2 {
+        let p = &self.props;
+        DAffine2::from_scale_angle_translation(p.scale, p.rotation, p.position)
+    }
 }
 
 impl NodeState {
@@ -52,6 +67,41 @@ pub struct FrameState {
     pub nodes: Vec<NodeState>,
 }
 
+impl FrameState {
+    /// Indices into `nodes` in drawing order: each node, then its children in the order
+    /// they were added, depth first. Without groups this is creation order.
+    pub fn draw_order(&self) -> Vec<usize> {
+        let n = self.nodes.len();
+        let mut children: Vec<Vec<usize>> = vec![Vec::new(); n];
+        let mut roots = Vec::new();
+        for (i, node) in self.nodes.iter().enumerate() {
+            match node.parent.map(|p| p.0 as usize).filter(|&p| p < i) {
+                Some(p) => children[p].push(i),
+                None => roots.push(i),
+            }
+        }
+        let mut order = Vec::with_capacity(n);
+        let mut stack: Vec<usize> = roots.into_iter().rev().collect();
+        while let Some(i) = stack.pop() {
+            order.push(i);
+            stack.extend(children[i].iter().rev());
+        }
+        order
+    }
+
+    /// Whether `node` is `ancestor` or lies inside it.
+    pub fn is_within(&self, node: NodeId, ancestor: NodeId) -> bool {
+        let mut at = Some(node);
+        while let Some(id) = at {
+            if id == ancestor {
+                return true;
+            }
+            at = self.nodes.get(id.0 as usize).and_then(|n| n.parent).filter(|p| p.0 < id.0);
+        }
+        false
+    }
+}
+
 impl Timeline {
     /// The scene at time `t` seconds. Pure: the same `t` always gives the same frame, in
     /// any order of calls. Times outside `[0, duration]` hold the first or last frame, and
@@ -66,12 +116,27 @@ impl Timeline {
                 id: NodeId(i as u32),
                 shape: def.shape.clone(),
                 props: def.initial,
+                parent: def.parent,
+                world: DAffine2::IDENTITY,
+                alpha: 1.0,
             })
             .collect();
         for track in &self.tracks {
             if let Some(node) = nodes.get_mut(track.node.0 as usize) {
                 node.set(track.property, track.value_at(t));
             }
+        }
+        // Parents come before their children, so one pass in id order resolves every
+        // ancestor first. A parent id that is not earlier is treated as no parent.
+        for i in 0..nodes.len() {
+            let parent = nodes[i].parent.map(|p| p.0 as usize).filter(|&p| p < i);
+            let (world, alpha) = match parent {
+                Some(p) => (nodes[p].world, nodes[p].alpha),
+                None => (DAffine2::IDENTITY, 1.0),
+            };
+            let node = &mut nodes[i];
+            node.world = world * node.local();
+            node.alpha = alpha * node.props.opacity;
         }
         FrameState { time: t, size: self.size, background: self.background, nodes }
     }
@@ -134,5 +199,102 @@ mod tests {
         let mut tl = timeline();
         tl.tracks.push(Track::new(NodeId(7), PropertyId::Opacity, Value::Scalar(0.0)));
         assert_eq!(tl.evaluate(1.0).nodes.len(), 2);
+    }
+
+    mod groups {
+        use super::*;
+        use crate::node::{Group, Rect};
+        use crate::scene::Scene;
+
+        fn close(a: DVec2, b: DVec2) -> bool {
+            (a - b).length() < 1e-9
+        }
+
+        #[test]
+        fn children_move_turn_scale_and_fade_with_their_group() {
+            let mut s = Scene::new();
+            let g = s.add(
+                Group::new()
+                    .at((100.0, 0.0))
+                    .rotation(std::f64::consts::FRAC_PI_2)
+                    .scale(2.0)
+                    .opacity(0.5),
+            );
+            let dot = s.add_to(&g, Circle::new(1.0).at((10.0, 0.0)).opacity(0.5));
+            let frame = s.build().evaluate(0.0);
+            let child = &frame.nodes[dot.id().0 as usize];
+            // 10 units right, doubled and turned a quarter left, then moved with the group.
+            assert!(
+                close(child.world.translation, DVec2::new(100.0, 20.0)),
+                "{}",
+                child.world.translation
+            );
+            assert!(close(child.world.transform_vector2(DVec2::X), DVec2::new(0.0, 2.0)));
+            assert_eq!(child.alpha, 0.25);
+            assert_eq!(child.props.position, DVec2::new(10.0, 0.0), "props stay local");
+        }
+
+        #[test]
+        fn animating_the_group_carries_the_children() {
+            let mut s = Scene::new();
+            let g = s.add(Group::new());
+            let a = s.add_to(&g, Rect::new(2.0, 2.0).at((5.0, 0.0)));
+            s.play(g.move_to((0.0, 50.0)), (1.0, Ease::Linear));
+            let tl = s.build();
+            let half = tl.evaluate(0.5);
+            assert!(close(half.nodes[a.id().0 as usize].world.translation, DVec2::new(5.0, 25.0)));
+        }
+
+        #[test]
+        fn nested_groups_compose() {
+            let mut s = Scene::new();
+            let outer = s.add(Group::new().at((1.0, 0.0)).scale(3.0));
+            let inner = s.add_to(&outer, Group::new().at((1.0, 0.0)));
+            let leaf = s.add_to(&inner, Circle::new(1.0).at((1.0, 0.0)));
+            let frame = s.build().evaluate(0.0);
+            assert!(close(
+                frame.nodes[leaf.id().0 as usize].world.translation,
+                DVec2::new(7.0, 0.0)
+            ));
+            assert!(frame.is_within(leaf.id(), outer.id()));
+            assert!(!frame.is_within(outer.id(), leaf.id()));
+        }
+
+        #[test]
+        fn a_group_is_drawn_with_its_children_together() {
+            let mut s = Scene::new();
+            let g = s.add(Group::new()); // 0
+            s.add(Circle::new(1.0)); // 1, added after the group but outside it
+            s.add_to(&g, Circle::new(1.0)); // 2
+            let inner = s.add_to(&g, Group::new()); // 3
+            s.add_to(&inner, Circle::new(1.0)); // 4
+            s.add_to(&g, Circle::new(1.0)); // 5
+            assert_eq!(s.build().evaluate(0.0).draw_order(), [0, 2, 3, 4, 5, 1]);
+        }
+
+        #[test]
+        fn without_groups_drawing_follows_creation() {
+            let frame = timeline().evaluate(0.0);
+            assert_eq!(frame.draw_order(), [0, 1]);
+            assert_eq!(frame.nodes[0].world, frame.nodes[0].local());
+        }
+
+        #[test]
+        fn a_bad_parent_link_is_treated_as_none() {
+            let mut tl = timeline();
+            tl.nodes[0].parent = Some(NodeId(1));
+            let frame = tl.evaluate(0.0);
+            assert_eq!(frame.nodes[0].world, frame.nodes[0].local());
+            assert_eq!(frame.draw_order(), [0, 1]);
+        }
+
+        #[test]
+        fn timelines_saved_before_groups_still_load() {
+            let json =
+                serde_json::to_string(&timeline()).expect("encode").replace(",\"parent\":null", "");
+            assert!(!json.contains("parent"));
+            let back: Timeline = serde_json::from_str(&json).expect("decode");
+            assert_eq!(back, timeline());
+        }
     }
 }

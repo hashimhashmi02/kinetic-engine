@@ -34,6 +34,8 @@ pub enum Shape {
     /// Closed polygons, one per contour. Morphing produces these: two outlines with the
     /// same number of contours and points interpolate point by point.
     Outline { contours: Vec<Vec<DVec2>> },
+    /// Nothing: a group draws only its children.
+    Group,
 }
 
 impl Shape {
@@ -55,6 +57,7 @@ impl Shape {
                 }))
             }
             Self::Line { from, to } => PathData::new().move_to(*from).line_to(*to),
+            Self::Group => PathData::new(),
             Self::Path(path) => path.clone(),
             Self::Outline { contours } => {
                 contours.iter().fold(PathData::new(), |path, contour| match contour.split_first() {

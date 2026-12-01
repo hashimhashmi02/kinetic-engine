@@ -96,7 +96,7 @@ impl Scene {
             .map(|glyph| {
                 let node = NodeId(self.nodes.len() as u32);
                 let initial = Props { position: anchor + glyph.offset, ..text.props };
-                self.nodes.push(NodeDef { shape: glyph.shape, initial });
+                self.nodes.push(NodeDef::new(glyph.shape, initial));
                 (node, glyph.offset)
             })
             .collect();
@@ -170,7 +170,7 @@ impl Scene {
                                 scale: DVec2::ZERO,
                                 ..props
                             };
-                            self.nodes.push(NodeDef { shape: glyph.shape, initial });
+                            self.nodes.push(NodeDef::new(glyph.shape, initial));
                             changes.push(set(node, PropertyId::Scale, Value::Vec2(props.scale)));
                             node
                         }

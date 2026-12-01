@@ -24,11 +24,11 @@ pub mod wire;
 pub use bezier::CubicBezier;
 pub use color::LinearRgba;
 pub use ease::Ease;
-pub use glam::DVec2;
+pub use glam::{DAffine2, DMat2, DVec2};
 pub use lerp::Lerp;
 pub use node::{
-    Circle, Line, LineCap, LineJoin, Node, NodeDef, NodeId, PathShape, Polygon, PropertyId, Props,
-    Rect, RoundedRect, Star,
+    Circle, Group, Line, LineCap, LineJoin, Node, NodeDef, NodeId, PathShape, Polygon, PropertyId,
+    Props, Rect, RoundedRect, Star,
 };
 pub use path::{Contour, PathData, PathEl};
 pub use scene::{Action, Handle, Scene, Timing};
