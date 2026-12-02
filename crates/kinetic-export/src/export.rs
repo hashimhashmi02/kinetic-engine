@@ -5,6 +5,43 @@ use kinetic_render::{Frame, Gpu, MeshCache, Offscreen, Renderer, TARGET_FORMAT};
 
 use crate::{ExportError, FrameTime, Frames};
 
+/// Per-frame timings from [`Export::bench`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bench {
+    /// For each frame: time to evaluate and tessellate, and the total including drawing.
+    pub timings: Vec<(std::time::Duration, std::time::Duration)>,
+}
+
+impl Bench {
+    /// Total milliseconds per frame after the first: mean, 95th percentile and worst. The
+    /// first frame also builds pipelines and allocates targets, so it is reported apart.
+    pub fn total_ms(&self) -> (f64, f64, f64) {
+        summary(self.timings.iter().skip(1).map(|t| t.1))
+    }
+
+    /// Milliseconds for the first frame, setup included.
+    pub fn first_ms(&self) -> f64 {
+        self.timings.first().map_or(0.0, |t| t.1.as_secs_f64() * 1000.0)
+    }
+
+    /// Milliseconds evaluating and tessellating per frame after the first: mean, 95th
+    /// percentile, worst.
+    pub fn cpu_ms(&self) -> (f64, f64, f64) {
+        summary(self.timings.iter().skip(1).map(|t| t.0))
+    }
+}
+
+fn summary(times: impl Iterator<Item = std::time::Duration>) -> (f64, f64, f64) {
+    let mut ms: Vec<f64> = times.map(|d| d.as_secs_f64() * 1000.0).collect();
+    if ms.is_empty() {
+        return (0.0, 0.0, 0.0);
+    }
+    ms.sort_by(f64::total_cmp);
+    let mean = ms.iter().sum::<f64>() / ms.len() as f64;
+    let p95 = ms[((ms.len() as f64 * 0.95).ceil() as usize).clamp(1, ms.len()) - 1];
+    (mean, p95, ms[ms.len() - 1])
+}
+
 /// Geometry is flattened to within this many pixels of the true curves, as in the editor.
 const TOLERANCE_PX: f64 = 0.25;
 
@@ -94,6 +131,28 @@ impl<'a> Export<'a> {
             write(frame_time, &pixels)?;
         }
         Ok(())
+    }
+
+    /// Renders every frame without reading it back and times each one: evaluating and
+    /// tessellating on the CPU, then drawing until the GPU is done. What a preview of this
+    /// scene costs at this size.
+    pub fn bench(&self, gpu: &Gpu) -> Result<Bench, ExportError> {
+        let target = Offscreen::new(gpu, self.width, self.height)?;
+        let mut renderer = Renderer::new(&gpu.device, TARGET_FORMAT);
+        let mut cache = MeshCache::new();
+        let mut timings = Vec::with_capacity(self.frames.len() as usize);
+        for frame_time in self.frames.iter() {
+            let started = std::time::Instant::now();
+            let frames: Vec<Frame> = self
+                .times(frame_time.time)
+                .into_iter()
+                .map(|t| self.frame(t, &mut cache))
+                .collect();
+            let prepared = started.elapsed();
+            target.draw_and_wait(gpu, &mut renderer, &frames)?;
+            timings.push((prepared, started.elapsed()));
+        }
+        Ok(Bench { timings })
     }
 
     /// The moments a frame at `time` shows: just `time`, or the timeline's motion blur

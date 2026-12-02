@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use kinetic_render::RenderError;
 
-pub use export::Export;
+pub use export::{Bench, Export};
 pub use ffmpeg::{ffmpeg_program, Encoder, VideoSettings};
 pub use frames::{FrameTime, Frames};
 pub use hash::frame_hash;

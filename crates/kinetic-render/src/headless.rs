@@ -74,6 +74,24 @@ impl Offscreen {
         self.render_average(gpu, renderer, std::slice::from_ref(frame), pixels)
     }
 
+    /// Draws the average of `frames` and waits until the GPU has finished, without reading
+    /// the image back: what a preview window costs per frame.
+    pub fn draw_and_wait(
+        &self,
+        gpu: &Gpu,
+        renderer: &mut Renderer,
+        frames: &[Frame],
+    ) -> Result<(), RenderError> {
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        let size = (self.width, self.height);
+        renderer.draw_average(&gpu.device, &gpu.queue, &mut encoder, &self.view, size, frames);
+        gpu.queue.submit([encoder.finish()]);
+        gpu.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .map_err(|e| RenderError::Readback(e.to_string()))?;
+        Ok(())
+    }
+
     /// Like [`Self::render`], with the average of `frames`: motion blur, when they are the
     /// same scene at moments across a shutter interval.
     pub fn render_average(
