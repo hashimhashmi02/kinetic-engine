@@ -1,5 +1,6 @@
 //! Command line entry point: preview, render, new, doctor.
 
+mod bench;
 mod doctor;
 mod new;
 mod render;
@@ -10,6 +11,7 @@ use std::process::ExitCode;
 const USAGE: &str = "usage: kinetic <command>
 
 commands:
+  bench <scene-dir>     time each frame of a scene at 1080p, as the preview draws it
   doctor                check ffmpeg, the GPU and the Rust toolchain
   new <scene-dir>       create a scene crate
   preview [scene-dir]   open a scene crate and reload it on every save; without a
@@ -62,6 +64,17 @@ fn main() -> ExitCode {
                     "kinetic: preview needs a scene directory, for example: kinetic preview \
                      scenes/hello (with none given it reopens the last scene, but there is none)"
                 );
+                ExitCode::FAILURE
+            }
+        },
+        ["bench", "--help" | "-h"] => {
+            println!("{}", bench::USAGE);
+            ExitCode::SUCCESS
+        }
+        ["bench", rest @ ..] => match bench::parse(rest).and_then(|args| bench::run(&args)) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("kinetic: {error}");
                 ExitCode::FAILURE
             }
         },
