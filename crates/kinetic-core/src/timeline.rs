@@ -25,6 +25,34 @@ pub struct Timeline {
     /// The node that is the camera, if the scene has one (see `Scene::camera`).
     #[serde(default)]
     pub camera: Option<NodeId>,
+    /// Motion blur for renders of this timeline, if any.
+    #[serde(default)]
+    pub motion_blur: Option<MotionBlur>,
+}
+
+/// Motion blur: each frame is the average of the scene at several moments spread across
+/// part of the frame's interval, as a film camera's shutter blurs movement.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct MotionBlur {
+    /// How much of a frame's interval the shutter is open: 0.5 is the classic 180 degree
+    /// shutter, 1 smears across the whole interval.
+    pub shutter: f64,
+    /// Moments averaged per frame; more is smoother and slower.
+    pub samples: u32,
+}
+
+impl MotionBlur {
+    /// At most this many samples per frame.
+    pub const MAX_SAMPLES: u32 = 64;
+
+    /// The moments averaged for the frame at `t` seconds rendered at `fps`: `samples`
+    /// evenly spaced times centred on `t`, spanning `shutter / fps` seconds. Computed from
+    /// `t`, so any frame's samples can be found on its own.
+    pub fn times(&self, t: f64, fps: f64) -> Vec<f64> {
+        let n = self.samples.clamp(1, Self::MAX_SAMPLES);
+        let open = if fps > 0.0 { self.shutter.clamp(0.0, 1.0) / fps } else { 0.0 };
+        (0..n).map(|k| t + open * ((f64::from(k) + 0.5) / f64::from(n) - 0.5)).collect()
+    }
 }
 
 /// One node at one moment.
@@ -193,6 +221,7 @@ mod tests {
             ],
             tracks: vec![track],
             camera: None,
+            motion_blur: None,
         }
     }
 
@@ -404,6 +433,53 @@ mod tests {
             s.play(camera.zoom_to(0.0), 1.0);
             let view = s.build().evaluate(1.0).view;
             assert!(view.is_finite());
+        }
+    }
+
+    mod motion_blur {
+        use super::*;
+        use crate::scene::Scene;
+        use proptest::prelude::*;
+
+        #[test]
+        fn a_half_shutter_at_24_fps_spans_a_48th_of_a_second() {
+            let blur = MotionBlur { shutter: 0.5, samples: 4 };
+            let times = blur.times(1.0, 24.0);
+            let expected = [-3.0, -1.0, 1.0, 3.0].map(|k: f64| 1.0 + k / 8.0 / 48.0);
+            for (t, e) in times.iter().zip(expected) {
+                assert!((t - e).abs() < 1e-12, "{times:?}");
+            }
+        }
+
+        #[test]
+        fn the_scene_setting_reaches_the_timeline() {
+            let mut s = Scene::new();
+            s.set_motion_blur(0.5, 8);
+            assert_eq!(s.build().motion_blur, Some(MotionBlur { shutter: 0.5, samples: 8 }));
+            let mut off = Scene::new();
+            off.set_motion_blur(0.5, 1);
+            assert_eq!(off.build().motion_blur, None, "one sample is no blur");
+            let mut wild = Scene::new();
+            wild.set_motion_blur(3.0, 1000);
+            assert_eq!(wild.build().motion_blur, Some(MotionBlur { shutter: 1.0, samples: 64 }));
+        }
+
+        proptest! {
+            #[test]
+            fn samples_are_centred_ordered_and_inside_the_shutter(
+                t in 0.0..100.0f64,
+                fps in 1.0..240.0f64,
+                shutter in 0.0..1.0f64,
+                samples in 1u32..64,
+            ) {
+                let times = MotionBlur { shutter, samples }.times(t, fps);
+                prop_assert_eq!(times.len(), samples as usize);
+                let mean = times.iter().sum::<f64>() / times.len() as f64;
+                prop_assert!((mean - t).abs() < 1e-9);
+                prop_assert!(times.windows(2).all(|w| w[0] <= w[1]));
+                let half = shutter / fps / 2.0;
+                prop_assert!(times.iter().all(|&x| (x - t).abs() <= half + 1e-12));
+            }
         }
     }
 }

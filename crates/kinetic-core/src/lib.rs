@@ -38,6 +38,6 @@ pub use scene::{Glyph, TextHandle};
 pub use shape::Shape;
 pub use spring::{spring, Spring};
 pub use text::{Align, Font, FontBook, Text, Weight};
-pub use timeline::{FrameState, NodeState, Timeline};
+pub use timeline::{FrameState, MotionBlur, NodeState, Timeline};
 pub use track::{Curve, Segment, Track};
 pub use value::Value;

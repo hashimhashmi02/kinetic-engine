@@ -21,7 +21,7 @@ use crate::color::{palette, LinearRgba};
 use crate::ease::Ease;
 use crate::node::{Group, Node, NodeDef, NodeId, PropertyId};
 use crate::spring::Spring;
-use crate::timeline::Timeline;
+use crate::timeline::{MotionBlur, Timeline};
 use crate::track::{Curve, Track};
 use crate::value::Value;
 
@@ -155,6 +155,7 @@ pub struct Scene {
     /// Texts added with `add_text`, indexed by `TextHandle`.
     texts: Vec<TextState>,
     camera: Option<NodeId>,
+    motion_blur: Option<MotionBlur>,
     cursor: f64,
     end: f64,
 }
@@ -175,6 +176,7 @@ impl Scene {
             tracks: Vec::new(),
             texts: Vec::new(),
             camera: None,
+            motion_blur: None,
             cursor: 0.0,
             end: 0.0,
         }
@@ -188,6 +190,15 @@ impl Scene {
     /// Sets the background colour.
     pub fn set_background(&mut self, color: LinearRgba) {
         self.background = color;
+    }
+
+    /// Blurs movement in renders: each frame averages `samples` moments across `shutter`
+    /// of the frame's interval (0.5 is a 180 degree shutter). Off by default.
+    pub fn set_motion_blur(&mut self, shutter: f64, samples: u32) {
+        self.motion_blur = (shutter > 0.0 && samples > 1).then_some(MotionBlur {
+            shutter: shutter.min(1.0),
+            samples: samples.min(MotionBlur::MAX_SAMPLES),
+        });
     }
 
     /// Adds a node, drawn above everything added before it.
@@ -270,6 +281,7 @@ impl Scene {
             nodes: self.nodes,
             tracks: self.tracks,
             camera: self.camera,
+            motion_blur: self.motion_blur,
         }
     }
 
