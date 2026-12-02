@@ -71,10 +71,23 @@ impl Offscreen {
         frame: &Frame,
         pixels: &mut Vec<u8>,
     ) -> Result<(), RenderError> {
+        self.render_average(gpu, renderer, std::slice::from_ref(frame), pixels)
+    }
+
+    /// Like [`Self::render`], with the average of `frames`: motion blur, when they are the
+    /// same scene at moments across a shutter interval.
+    pub fn render_average(
+        &self,
+        gpu: &Gpu,
+        renderer: &mut Renderer,
+        frames: &[Frame],
+        pixels: &mut Vec<u8>,
+    ) -> Result<(), RenderError> {
         let (width, height) = (self.width, self.height);
         let padded = padded_row_bytes(width);
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        renderer.draw(&gpu.device, &gpu.queue, &mut encoder, &self.view, (width, height), frame);
+        let size = (width, height);
+        renderer.draw_average(&gpu.device, &gpu.queue, &mut encoder, &self.view, size, frames);
         encoder.copy_texture_to_buffer(
             self.texture.as_image_copy(),
             wgpu::TexelCopyBufferInfo {

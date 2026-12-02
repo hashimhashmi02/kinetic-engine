@@ -104,8 +104,8 @@ A milestone is done when every box is ticked, `verify` passes, and the tag is pu
 - [x] Groups with inherited transform and opacity
 - [x] Image nodes (PNG, JPEG) with texture cache
 - [x] Camera: pan, zoom, rotate as animatable properties
-- [ ] Post stack infrastructure (ping-pong targets)
-- [ ] Gaussian blur, glow
+- [x] Post stack infrastructure (ping-pong targets)
+- [x] Gaussian blur, glow
 - [ ] Motion blur by sub-frame accumulation
 - [ ] Gradients (linear, radial) as fills
 - [ ] Effect goldens

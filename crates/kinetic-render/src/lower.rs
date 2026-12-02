@@ -3,7 +3,7 @@
 use kinetic_core::{DMat2, DVec2, FrameState, LinearRgba, NodeState, Shape};
 use kinetic_vector::{fill, node_path, stroke, trim, Mesh, StrokeStyle};
 
-use crate::{Frame, Item, Paint};
+use crate::{Frame, Item, Layer, Paint};
 
 /// One mesh a node needs: its fill, or its outline when `outline` is set.
 #[derive(Debug, Clone, Copy)]
@@ -57,7 +57,8 @@ pub(crate) fn parts(state: &FrameState) -> Vec<(&NodeState, Part<'_>, LinearRgba
 
 /// Builds a frame from `state`, asking `mesh_for` for each part's mesh in draw order.
 pub(crate) fn lower(state: &FrameState, mut mesh_for: impl FnMut(&Part) -> Option<Mesh>) -> Frame {
-    let items = parts(state)
+    let mut owners = Vec::new();
+    let items: Vec<Item> = parts(state)
         .into_iter()
         .filter_map(|(node, part, color)| {
             let paint = match (&node.shape, part.outline) {
@@ -73,10 +74,43 @@ pub(crate) fn lower(state: &FrameState, mut mesh_for: impl FnMut(&Part) -> Optio
             };
             let mesh = mesh_for(&part)?;
             let color = color.with_opacity(node.alpha as f32);
+            owners.push(node.id);
             Some(Item { mesh, color, offset: state.on_frame(node).translation, paint })
         })
         .collect();
-    Frame { background: state.background, size: state.size, items, layers: Vec::new() }
+    let layers = layers(state, &owners);
+    Frame { background: state.background, size: state.size, items, layers }
+}
+
+/// A layer for every visible node with a blur or glow, over the items it and its children
+/// drew (`owners` names each item's node). Nodes draw depth first, so those items are
+/// contiguous. The camera's layer covers the whole frame. Radii are converted to frame
+/// units by how much the node is scaled on screen.
+fn layers(state: &FrameState, owners: &[kinetic_core::NodeId]) -> Vec<Layer> {
+    let mut layers = Vec::new();
+    for node in &state.nodes {
+        let p = &node.props;
+        if !(p.blur > 0.0 || p.glow > 0.0) || node.alpha <= 0.0 {
+            continue;
+        }
+        let range = if state.camera == Some(node.id) {
+            Some((0, owners.len()))
+        } else {
+            let first = owners.iter().position(|&o| state.is_within(o, node.id));
+            let last = owners.iter().rposition(|&o| state.is_within(o, node.id));
+            first.zip(last).map(|(a, b)| (a, b + 1))
+        };
+        let Some((start, end)) = range.filter(|(a, b)| a < b) else { continue };
+        let scale = state.on_frame(node).matrix2.determinant().abs().sqrt();
+        layers.push(Layer {
+            start,
+            end,
+            blur: p.blur * scale,
+            glow: p.glow,
+            glow_radius: p.glow_radius * scale,
+        });
+    }
+    layers
 }
 
 impl Frame {
@@ -218,5 +252,39 @@ mod tests {
         // scene units and then zoomed it would lose about 67.
         let exact = 1600.0 * std::f64::consts::PI;
         assert!(area < exact && area > exact - 30.0, "{area}");
+    }
+
+    #[test]
+    fn effects_become_layers_over_a_node_and_its_children() {
+        use kinetic_core::Group;
+        let mut s = Scene::new();
+        s.add(Circle::new(5.0)); // item 0
+        let g = s.add(Group::new().scale(2.0).blur(3.0)); // draws nothing itself
+        s.add_to(&g, Rect::new(4.0, 4.0)); // item 1
+        s.add_to(&g, Circle::new(2.0).glow(1.5, 4.0)); // item 2
+        s.add(Rect::new(1.0, 1.0)); // item 3
+        let frame = Frame::from_state(&s.build().evaluate(0.0), 0.1);
+        let mut layers = frame.layers.clone();
+        layers.sort_by_key(|l| (l.start, std::cmp::Reverse(l.end)));
+        // The group's blur covers both children, doubled with its scale; the glowing
+        // child has its own layer inside, its radius doubled by the group too.
+        assert_eq!(layers.len(), 2);
+        assert_eq!((layers[0].start, layers[0].end, layers[0].blur), (1, 3, 6.0));
+        assert_eq!((layers[1].start, layers[1].end), (2, 3));
+        assert_eq!((layers[1].glow, layers[1].glow_radius), (1.5, 8.0));
+    }
+
+    #[test]
+    fn the_camera_blurs_the_whole_frame_and_animates() {
+        let mut s = Scene::new();
+        s.add(Circle::new(5.0));
+        s.add(Rect::new(4.0, 4.0));
+        let camera = s.camera();
+        s.play(camera.blur_to(10.0), (1.0, kinetic_core::Ease::Linear));
+        let tl = s.build();
+        assert!(Frame::from_state(&tl.evaluate(0.0), 0.1).layers.is_empty());
+        let half = Frame::from_state(&tl.evaluate(0.5), 0.1);
+        assert_eq!(half.layers.len(), 1);
+        assert_eq!((half.layers[0].start, half.layers[0].end, half.layers[0].blur), (0, 2, 5.0));
     }
 }
