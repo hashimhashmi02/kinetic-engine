@@ -36,6 +36,14 @@ pub enum PropertyId {
     /// The part of the outline that is drawn, as fractions of its length from the start.
     /// A `Vec2` of (start, end); (0, 1) draws all of it.
     Trim,
+    /// Gaussian blur of the node and its children, as a standard deviation in scene units;
+    /// 0 for none. A `Scalar`. On the camera it blurs the whole frame.
+    Blur,
+    /// Glow strength: a blurred copy of the node and its children added on top, this many
+    /// times as bright; 0 for none. A `Scalar`.
+    Glow,
+    /// How far the glow spreads, as a standard deviation in scene units. A `Scalar`.
+    GlowRadius,
 }
 
 /// How the ends of an open outline are drawn.
@@ -78,6 +86,19 @@ pub struct Props {
     pub cap: LineCap,
     /// Not animated: how outline corners are drawn.
     pub join: LineJoin,
+    /// Gaussian blur, a standard deviation in scene units; 0 for none.
+    #[serde(default)]
+    pub blur: f64,
+    /// Glow strength; 0 for none.
+    #[serde(default)]
+    pub glow: f64,
+    /// Glow spread, a standard deviation in scene units.
+    #[serde(default = "default_glow_radius")]
+    pub glow_radius: f64,
+}
+
+fn default_glow_radius() -> f64 {
+    16.0
 }
 
 impl Default for Props {
@@ -93,6 +114,9 @@ impl Default for Props {
             trim: DVec2::new(0.0, 1.0),
             cap: LineCap::default(),
             join: LineJoin::default(),
+            blur: 0.0,
+            glow: 0.0,
+            glow_radius: default_glow_radius(),
         }
     }
 }
@@ -110,6 +134,9 @@ impl Props {
             PropertyId::Stroke => Value::Color(self.stroke),
             PropertyId::StrokeWidth => Value::Scalar(self.stroke_width),
             PropertyId::Trim => Value::Vec2(self.trim),
+            PropertyId::Blur => Value::Scalar(self.blur),
+            PropertyId::Glow => Value::Scalar(self.glow),
+            PropertyId::GlowRadius => Value::Scalar(self.glow_radius),
             PropertyId::Shape => return None,
         })
     }
@@ -125,6 +152,9 @@ impl Props {
             (PropertyId::Stroke, Value::Color(v)) => self.stroke = v,
             (PropertyId::StrokeWidth, Value::Scalar(v)) => self.stroke_width = v.max(0.0),
             (PropertyId::Trim, Value::Vec2(v)) => self.trim = v.clamp(DVec2::ZERO, DVec2::ONE),
+            (PropertyId::Blur, Value::Scalar(v)) => self.blur = v.max(0.0),
+            (PropertyId::Glow, Value::Scalar(v)) => self.glow = v.max(0.0),
+            (PropertyId::GlowRadius, Value::Scalar(v)) => self.glow_radius = v.max(0.0),
             _ => {}
         }
     }
@@ -210,6 +240,26 @@ macro_rules! style_setters {
         }
 
         $crate::node::transform_setters!();
+        $crate::node::effect_setters!();
+    };
+}
+
+macro_rules! effect_setters {
+    () => {
+        /// Blurs the node and its children with a Gaussian of standard deviation `radius`
+        /// scene units.
+        pub fn blur(mut self, radius: f64) -> Self {
+            self.props.blur = radius.max(0.0);
+            self
+        }
+
+        /// Adds a glow: a copy of the node and its children, blurred by `radius` scene
+        /// units and `strength` times as bright, on top of them.
+        pub fn glow(mut self, strength: f64, radius: f64) -> Self {
+            self.props.glow = strength.max(0.0);
+            self.props.glow_radius = radius.max(0.0);
+            self
+        }
     };
 }
 
@@ -235,6 +285,7 @@ macro_rules! transform_setters {
     };
 }
 
+pub(crate) use effect_setters;
 pub(crate) use style_setters;
 pub(crate) use transform_setters;
 
@@ -298,6 +349,8 @@ impl Group {
     pub fn new() -> Self {
         Self::default()
     }
+
+    effect_setters!();
 
     /// Sets the starting position of the group's origin.
     pub fn at(mut self, position: impl Into<DVec2>) -> Self {

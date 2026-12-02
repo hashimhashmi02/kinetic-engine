@@ -72,6 +72,8 @@ pub struct FrameState {
     /// camera's position lands in the middle of the frame, turned and zoomed as it is.
     /// The identity without a camera.
     pub view: DAffine2,
+    /// The camera node, if any: its effects apply to the whole frame.
+    pub camera: Option<NodeId>,
 }
 
 /// Where a camera sits in its parent: at its position, turned by its rotation, and
@@ -163,7 +165,8 @@ impl Timeline {
         }
         let view = camera.map_or(DAffine2::IDENTITY, |c| nodes[c].world.inverse());
         let view = if view.is_finite() { view } else { DAffine2::IDENTITY };
-        FrameState { time: t, size: self.size, background: self.background, nodes, view }
+        let camera = camera.map(|c| NodeId(c as u32));
+        FrameState { time: t, size: self.size, background: self.background, nodes, view, camera }
     }
 }
 

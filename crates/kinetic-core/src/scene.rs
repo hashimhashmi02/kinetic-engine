@@ -352,6 +352,22 @@ impl<N> Handle<N> {
         let trim = DVec2::new(start, end).clamp(DVec2::ZERO, DVec2::ONE);
         self.action(PropertyId::Trim, Value::Vec2(trim))
     }
+
+    /// Changes the blur, a standard deviation in scene units; 0 is sharp. On the camera it
+    /// blurs the whole frame, like a focus pull.
+    pub fn blur_to(&self, radius: f64) -> Action {
+        self.action(PropertyId::Blur, Value::Scalar(radius.max(0.0)))
+    }
+
+    /// Changes the glow strength; 0 is no glow.
+    pub fn glow_to(&self, strength: f64) -> Action {
+        self.action(PropertyId::Glow, Value::Scalar(strength.max(0.0)))
+    }
+
+    /// Changes how far the glow spreads, in scene units.
+    pub fn glow_radius_to(&self, radius: f64) -> Action {
+        self.action(PropertyId::GlowRadius, Value::Scalar(radius.max(0.0)))
+    }
 }
 
 impl Scene {

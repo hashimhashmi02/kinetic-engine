@@ -32,6 +32,8 @@ pub(crate) fn rows(node: &NodeState) -> Vec<Row> {
         colour(PropertyId::Stroke, p.stroke),
         row(PropertyId::StrokeWidth, format!("{:.2}", p.stroke_width)),
         row(PropertyId::Trim, format!("{:.3} to {:.3}", p.trim.x, p.trim.y)),
+        row(PropertyId::Blur, format!("{:.2}", p.blur)),
+        row(PropertyId::Glow, format!("{:.2}, spread {:.1}", p.glow, p.glow_radius)),
     ]
 }
 
@@ -213,7 +215,9 @@ mod tests {
                 "fill",
                 "stroke",
                 "stroke width",
-                "trim"
+                "trim",
+                "blur",
+                "glow"
             ]
         );
         assert_eq!(rows[0].value, "circle, radius 40.0");

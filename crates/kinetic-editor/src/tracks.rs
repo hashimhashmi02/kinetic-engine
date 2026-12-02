@@ -132,6 +132,9 @@ pub(crate) fn property_name(property: PropertyId) -> &'static str {
         PropertyId::Stroke => "stroke",
         PropertyId::StrokeWidth => "stroke width",
         PropertyId::Trim => "trim",
+        PropertyId::Blur => "blur",
+        PropertyId::Glow => "glow",
+        PropertyId::GlowRadius => "glow radius",
     }
 }
 
@@ -146,6 +149,8 @@ fn property_colour(property: PropertyId) -> egui::Color32 {
         PropertyId::Stroke => egui::Color32::from_rgb(72, 178, 170),
         PropertyId::StrokeWidth => egui::Color32::from_rgb(98, 196, 222),
         PropertyId::Trim => egui::Color32::from_rgb(214, 120, 170),
+        PropertyId::Blur => egui::Color32::from_rgb(140, 160, 200),
+        PropertyId::Glow | PropertyId::GlowRadius => egui::Color32::from_rgb(250, 210, 110),
     }
 }
 
