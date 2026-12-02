@@ -107,7 +107,7 @@ A milestone is done when every box is ticked, `verify` passes, and the tag is pu
 - [x] Post stack infrastructure (ping-pong targets)
 - [x] Gaussian blur, glow
 - [x] Motion blur by sub-frame accumulation
-- [ ] Gradients (linear, radial) as fills
+- [x] Gradients (linear, radial) as fills
 - [ ] Effect goldens
 - [ ] 1080p60 preview holds 60 fps on example scenes (measure, then optimise)
 

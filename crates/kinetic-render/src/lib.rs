@@ -17,7 +17,7 @@ use std::fmt;
 
 use std::sync::Arc;
 
-use kinetic_core::{DMat2, DVec2, ImageData, LinearRgba};
+use kinetic_core::{DMat2, DVec2, Gradient, ImageData, LinearRgba};
 use kinetic_vector::Mesh;
 
 pub use cache::MeshCache;
@@ -40,6 +40,9 @@ pub enum Paint {
     /// item's colour (white at the node's opacity). `inverse` takes offsets from `offset`
     /// back into the node's own space, undoing its scale, rotation and shear.
     Image { data: Arc<ImageData>, size: DVec2, inverse: DMat2 },
+    /// A gradient laid out in the node's own space, multiplied by the item's colour;
+    /// `inverse` as for an image.
+    Gradient { gradient: Box<Gradient>, inverse: DMat2 },
 }
 
 /// One filled shape in a frame.

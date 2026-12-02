@@ -40,9 +40,12 @@ pub(crate) fn parts(state: &FrameState) -> Vec<(&NodeState, Part<'_>, LinearRgba
         let transform = state.on_frame(node).matrix2;
         let base = Part { shape: &node.shape, transform, outline: None };
         match node.shape {
-            // An image has no fill colour: its part is painted with the picture.
+            // An image or a gradient brings its own colour; the part is painted with it.
             Shape::Image { .. } => parts.push((node, base, kinetic_core::color::palette::WHITE)),
             Shape::Line { .. } => {}
+            _ if p.gradient.is_some() => {
+                parts.push((node, base, kinetic_core::color::palette::WHITE))
+            }
             _ if p.fill.a > 0.0 => parts.push((node, base, p.fill)),
             _ => {}
         }
@@ -69,6 +72,11 @@ pub(crate) fn lower(state: &FrameState, mut mesh_for: impl FnMut(&Part) -> Optio
                         return None;
                     }
                     Paint::Image { data: data.clone(), size: *size, inverse }
+                }
+                (_, None) if node.props.gradient.is_some() => {
+                    let inverse = part.transform.inverse();
+                    let gradient = node.props.gradient.filter(|_| inverse.is_finite())?;
+                    Paint::Gradient { gradient: Box::new(gradient), inverse }
                 }
                 _ => Paint::Solid,
             };

@@ -28,7 +28,21 @@ pub(crate) fn rows(node: &NodeState) -> Vec<Row> {
             format!("{:.1}° ({:.3} rad)", p.rotation.to_degrees(), p.rotation),
         ),
         row(PropertyId::Opacity, format!("{:.3}", p.opacity)),
-        colour(PropertyId::Fill, p.fill),
+        match &p.gradient {
+            Some(g) => Row {
+                property: PropertyId::Fill,
+                value: format!(
+                    "{} gradient, {} stops",
+                    match g.kind {
+                        kinetic_core::GradientKind::Linear { .. } => "linear",
+                        kinetic_core::GradientKind::Radial { .. } => "radial",
+                    },
+                    g.stops().len()
+                ),
+                swatch: g.stops().first().map(|s| s.color),
+            },
+            None => colour(PropertyId::Fill, p.fill),
+        },
         colour(PropertyId::Stroke, p.stroke),
         row(PropertyId::StrokeWidth, format!("{:.2}", p.stroke_width)),
         row(PropertyId::Trim, format!("{:.3} to {:.3}", p.trim.x, p.trim.y)),

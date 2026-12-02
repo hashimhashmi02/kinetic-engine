@@ -48,6 +48,8 @@ pub(crate) struct GpuPaint {
 }
 
 const SOLID: u32 = 0;
+const LINEAR: u32 = 1;
+const RADIAL: u32 = 2;
 const IMAGE: u32 = 3;
 
 impl GpuPaint {
@@ -301,6 +303,23 @@ impl Renderer {
             let (paint, image) = match &item.paint {
                 Paint::Solid => {
                     (GpuPaint::new(SOLID, item.offset, kinetic_core::DMat2::IDENTITY), None)
+                }
+                Paint::Gradient { gradient, inverse } => {
+                    let (kind, a, b) = match gradient.kind {
+                        kinetic_core::GradientKind::Linear { from, to } => (LINEAR, from, to),
+                        kinetic_core::GradientKind::Radial { center, radius } => {
+                            (RADIAL, center, kinetic_core::DVec2::new(radius, 0.0))
+                        }
+                    };
+                    let mut paint = GpuPaint::new(kind, item.offset, *inverse);
+                    paint.a = [a.x as f32, a.y as f32];
+                    paint.b = [b.x as f32, b.y as f32];
+                    paint.count = gradient.stops().len() as u32;
+                    for (i, stop) in gradient.stops().iter().enumerate() {
+                        paint.stops[i] = stop.color.to_array();
+                        paint.offsets[i / 4][i % 4] = stop.offset as f32;
+                    }
+                    (paint, None)
                 }
                 Paint::Image { data, size, inverse } => {
                     textures.prepare(device, queue, data);
