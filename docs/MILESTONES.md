@@ -108,7 +108,7 @@ A milestone is done when every box is ticked, `verify` passes, and the tag is pu
 - [x] Gaussian blur, glow
 - [x] Motion blur by sub-frame accumulation
 - [x] Gradients (linear, radial) as fills
-- [ ] Effect goldens
+- [x] Effect goldens
 - [ ] 1080p60 preview holds 60 fps on example scenes (measure, then optimise)
 
 ## M9 — Landing page (`v0.9.0`)

@@ -199,3 +199,135 @@ fn text_hello_to_world() {
     }
     golden_frame("text_hello_to_world", DVec2::new(320.0, 420.0), items);
 }
+
+/// Renders `timeline` at time `t` at one scene unit per pixel and checks it, averaging the
+/// motion blur samples at `fps` when the timeline has motion blur.
+fn golden_scene(name: &str, timeline: &kinetic_core::Timeline, t: f64, fps: f64) {
+    common::with_gpu(|gpu| {
+        let times = timeline.motion_blur.map_or(vec![t], |blur| blur.times(t, fps));
+        let frames: Vec<Frame> =
+            times.iter().map(|&t| Frame::from_state(&timeline.evaluate(t), 0.1)).collect();
+        let (w, h) = (timeline.size.x as u32, timeline.size.y as u32);
+        let mut renderer = Renderer::new(&gpu.device, TARGET_FORMAT);
+        let target = kinetic_render::Offscreen::new(gpu, w, h).expect("target");
+        let mut image = Vec::new();
+        target.render_average(gpu, &mut renderer, &frames, &mut image).expect("render");
+        common::assert_golden(name, w, h, &image);
+    });
+}
+
+#[test]
+fn effects_blur_and_glow() {
+    // A blurred circle, a glowing star, and a glowing group of two bars.
+    let mut s = Scene::new();
+    s.set_size(480.0, 200.0);
+    s.add(Circle::new(40.0).fill(palette::blue()).at((-160.0, 0.0)).blur(8.0));
+    s.add(Star::new(5, 50.0, 22.0).fill(LinearRgba::from_hex(0xf2a03d)).glow(1.2, 14.0));
+    let g = s.add(kinetic_core::Group::new().at((160.0, 0.0)).glow(0.8, 10.0));
+    s.add_to(&g, Rect::new(60.0, 8.0).fill(palette::WHITE));
+    s.add_to(&g, Rect::new(8.0, 60.0).fill(palette::red()));
+    golden_scene("effects_blur_and_glow", &s.build(), 0.0, 60.0);
+}
+
+#[test]
+fn effects_gradients() {
+    // A linear gradient bar, a radial sun fading to nothing, and a turned gradient square.
+    use kinetic_core::Gradient;
+    let mut s = Scene::new();
+    s.set_size(480.0, 200.0);
+    let stops = [
+        (0.0, LinearRgba::from_hex(0x3b82f6)),
+        (0.5, palette::WHITE),
+        (1.0, LinearRgba::from_hex(0xf2a03d)),
+    ];
+    s.add(Rect::new(120.0, 140.0).at((-160.0, 0.0)).fill_gradient(Gradient::linear(
+        (0.0, -70.0),
+        (0.0, 70.0),
+        stops,
+    )));
+    let sun = Gradient::radial(
+        (0.0, 0.0),
+        70.0,
+        [
+            (0.0, LinearRgba::from_hex(0xffe08a)),
+            (0.6, LinearRgba::from_hex(0xf2a03d)),
+            (1.0, LinearRgba::TRANSPARENT),
+        ],
+    );
+    s.add(Circle::new(70.0).fill_gradient(sun));
+    let tilt = Gradient::linear(
+        (-50.0, 0.0),
+        (50.0, 0.0),
+        [(0.0, palette::red()), (1.0, palette::blue())],
+    );
+    s.add(
+        Rect::new(100.0, 100.0)
+            .at((160.0, 0.0))
+            .rotation(0.4)
+            .fill_gradient(tilt)
+            .stroke(palette::WHITE, 3.0),
+    );
+    golden_scene("effects_gradients", &s.build(), 0.0, 60.0);
+}
+
+#[test]
+fn effects_motion_blur() {
+    // A square sweeping right and a spinning bar, at 24 fps with a 180 degree shutter.
+    let mut s = Scene::new();
+    s.set_size(480.0, 160.0);
+    s.set_motion_blur(0.5, 16);
+    let square =
+        s.add(Rect::new(40.0, 40.0).fill(LinearRgba::from_hex(0xf2a03d)).at((-200.0, 0.0)));
+    let bar = s.add(Rect::new(100.0, 12.0).fill(palette::WHITE).at((140.0, 0.0)));
+    s.parallel(
+        [square.move_to((200.0, 0.0)), bar.rotate_to(std::f64::consts::TAU * 2.0)],
+        (1.0, Ease::Linear),
+    );
+    golden_scene("effects_motion_blur", &s.build(), 0.5, 24.0);
+}
+
+/// A 16 x 16 PNG: four coloured quadrants.
+fn quadrant_png() -> Vec<u8> {
+    let mut pixels = Vec::new();
+    for y in 0..16u32 {
+        for x in 0..16u32 {
+            pixels.extend(match (x < 8, y < 8) {
+                (true, true) => [242, 160, 61, 255],
+                (false, true) => [59, 130, 246, 255],
+                (true, false) => [226, 214, 191, 255],
+                (false, false) => [239, 68, 68, 255],
+            });
+        }
+    }
+    let mut out = Vec::new();
+    let mut encoder = png::Encoder::new(&mut out, 16, 16);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().expect("header").write_image_data(&pixels).expect("data");
+    out
+}
+
+#[test]
+fn scene_groups_images_and_camera() {
+    // A turned, half-faded group holding an image and a ring, an image on its own, and a
+    // camera zoomed in and turned slightly, with a title inside the camera that stays put.
+    use kinetic_core::{Group, Image};
+    let mut s = Scene::new();
+    s.set_size(480.0, 270.0);
+    let picture = Image::from_bytes(quadrant_png()).expect("png");
+    let g = s.add(Group::new().at((-90.0, 0.0)).rotation(0.3).opacity(0.8));
+    s.add_to(&g, picture.clone().width(120.0));
+    s.add_to(&g, Circle::new(70.0).fill(LinearRgba::TRANSPARENT).stroke(palette::WHITE, 4.0));
+    s.add(picture.width(80.0).at((120.0, 30.0)));
+    let camera = s.camera();
+    s.add_to(&camera, Rect::new(200.0, 16.0).at((0.0, -110.0)).fill(palette::WHITE));
+    s.play(
+        kinetic_core::Action::all([
+            camera.zoom_to(1.4),
+            camera.rotate_to(-0.15),
+            camera.pan_to((20.0, 10.0)),
+        ]),
+        1.0,
+    );
+    golden_scene("scene_groups_images_and_camera", &s.build(), 1.0, 60.0);
+}
