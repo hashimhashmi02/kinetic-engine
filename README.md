@@ -23,6 +23,7 @@ fn scene(s: &mut Scene) {
 - **Scrubbable by construction.** Scene code compiles to a timeline up front, so any frame is a pure function of time.
 - **Springs without simulation.** Closed-form solutions, so springs scrub and export exactly like easings.
 - **Everything is a path.** Shapes and text share one vector pipeline, so anything can morph into anything.
+- **A real scene graph.** Groups, images, gradients, an animatable camera, blur, glow and motion blur, all scrubbable like everything else.
 - **Hot reload.** Save the scene file and the preview updates in place.
 
 ## Layout
@@ -76,6 +77,19 @@ The examples live in `scenes/`: `hello` shows easings, a spring and a stagger; `
 s.play(hero.trim_to(0.0, 1.0), (1.2, Ease::InOutCubic));           // draw the outline on
 s.play(hero.morph_to(Star::new(5, 160.0, 66.0)), Spring::WOBBLY);  // any shape into any shape
 ```
+
+Groups, images, the camera and effects:
+
+```rust
+let logo = s.add(Image::from_bytes(include_bytes!("logo.png")).unwrap().width(320.0));
+let card = s.add(Group::new().at((0.0, -120.0)).glow(0.8, 12.0));
+s.add_to(&card, Rect::new(300.0, 60.0).fill_gradient(Gradient::linear((-150.0, 0.0), (150.0, 0.0), [(0.0, a), (1.0, b)])));
+let camera = s.camera();
+s.play(Action::all([camera.zoom_to(1.5), camera.blur_to(0.0)]), (1.2, Ease::InOutCubic));
+s.set_motion_blur(0.5, 16);
+```
+
+`kinetic bench scenes/text` reports how long each frame takes to draw at 1080p.
 
 Export a scene to video, or to PNG frames without ffmpeg:
 
