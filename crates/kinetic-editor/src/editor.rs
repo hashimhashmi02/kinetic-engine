@@ -125,7 +125,24 @@ impl Editor {
     /// What the viewport shows at the playhead, for a viewport `pixels` large: the scene
     /// fitted inside it without stretching, with more of the scene around it when the shapes
     /// differ. Before any timeline has loaded, an empty stage.
+    #[cfg(test)]
     pub fn frame(&self, pixels: (u32, u32), meshes: &mut MeshCache) -> Frame {
+        self.frame_at(self.transport.time, pixels, meshes)
+    }
+
+    /// The frames to average for the viewport at the playhead: one, or the scene's motion
+    /// blur samples at 60 fps, the rate frames are stepped at, so the preview shows the
+    /// blur an export at that rate gets.
+    pub fn frames(&self, pixels: (u32, u32), meshes: &mut MeshCache) -> Vec<Frame> {
+        let t = self.transport.time;
+        let times = match self.timeline.as_ref().and_then(|tl| tl.motion_blur) {
+            Some(blur) => blur.times(t, STEP_FPS),
+            None => vec![t],
+        };
+        times.into_iter().map(|t| self.frame_at(t, pixels, meshes)).collect()
+    }
+
+    fn frame_at(&self, time: f64, pixels: (u32, u32), meshes: &mut MeshCache) -> Frame {
         let rect = egui::Rect::from_min_size(
             egui::Pos2::ZERO,
             egui::vec2(pixels.0.max(1) as f32, pixels.1.max(1) as f32),
@@ -133,7 +150,7 @@ impl Editor {
         let projection = self.camera.project(rect, self.scene_size());
         let mut frame = match &self.timeline {
             Some(timeline) => {
-                let state = timeline.evaluate(self.transport.time);
+                let state = timeline.evaluate(time);
                 // Flatten curves to a quarter of a pixel at the current zoom.
                 meshes.frame(&state, 0.25 / projection.per_unit)
             }
@@ -897,5 +914,18 @@ pub(crate) mod tests {
             (again.inspector_width, again.timeline_height, again.guides),
             (Some(editor.inspector_width), Some(editor.timeline_height), true)
         );
+    }
+
+    #[test]
+    fn the_preview_averages_motion_blur_samples() {
+        let mut s = kinetic_core::Scene::new();
+        let dot = s.add(kinetic_core::Circle::new(10.0));
+        s.play(dot.move_to((100.0, 0.0)), 1.0);
+        s.set_motion_blur(0.5, 6);
+        let editor = Editor::new(Some(s.build()), Status::Ready);
+        let frames = editor.frames((320, 180), &mut MeshCache::new());
+        assert_eq!(frames.len(), 6);
+        let plain = Editor::new(Some(timeline()), Status::Ready);
+        assert_eq!(plain.frames((320, 180), &mut MeshCache::new()).len(), 1);
     }
 }

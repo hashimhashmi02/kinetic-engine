@@ -36,8 +36,8 @@ impl SceneTexture {
         self.id
     }
 
-    /// Encodes drawing `frame` into the texture at `size` pixels (both non-zero), resizing
-    /// it first if needed. Returns true when the texture was just registered with egui, so
+    /// Encodes drawing the average of `frames` (one, or motion blur samples) into the
+    /// texture at `size` pixels (both non-zero), resizing it first if needed. Returns true when the texture was just registered with egui, so
     /// the user interface has not shown it yet and needs another frame.
     pub fn draw(
         &mut self,
@@ -45,7 +45,7 @@ impl SceneTexture {
         ui_renderer: &mut egui_wgpu::Renderer,
         encoder: &mut wgpu::CommandEncoder,
         size: (u32, u32),
-        frame: &Frame,
+        frames: &[Frame],
     ) -> bool {
         let mut first = false;
         if self.target.as_ref().is_none_or(|t| t.size != size) {
@@ -88,7 +88,8 @@ impl SceneTexture {
             self.target = Some(Target { view, size });
         }
         if let Some(target) = &self.target {
-            self.renderer.draw(&gpu.device, &gpu.queue, encoder, &target.view, size, frame);
+            let (device, queue) = (&gpu.device, &gpu.queue);
+            self.renderer.draw_average(device, queue, encoder, &target.view, size, frames);
         }
         first
     }

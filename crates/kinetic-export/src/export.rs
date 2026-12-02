@@ -85,11 +85,24 @@ impl<'a> Export<'a> {
         let mut cache = MeshCache::new();
         let mut pixels = Vec::new();
         for frame_time in self.frames.iter() {
-            let frame = self.frame(frame_time.time, &mut cache);
-            target.render(gpu, &mut renderer, &frame, &mut pixels)?;
+            let frames: Vec<Frame> = self
+                .times(frame_time.time)
+                .into_iter()
+                .map(|t| self.frame(t, &mut cache))
+                .collect();
+            target.render_average(gpu, &mut renderer, &frames, &mut pixels)?;
             write(frame_time, &pixels)?;
         }
         Ok(())
+    }
+
+    /// The moments a frame at `time` shows: just `time`, or the timeline's motion blur
+    /// samples around it at this export's frame rate.
+    pub fn times(&self, time: f64) -> Vec<f64> {
+        match self.timeline.motion_blur {
+            Some(blur) => blur.times(time, self.frames.fps()),
+            None => vec![time],
+        }
     }
 }
 

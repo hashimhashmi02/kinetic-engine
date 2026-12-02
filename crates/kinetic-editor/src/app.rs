@@ -231,9 +231,14 @@ impl View {
         let viewport = (pixels.x.round() as u32, pixels.y.round() as u32);
         let mut again = false;
         if viewport.0 > 0 && viewport.1 > 0 {
-            let frame = editor.frame(viewport, &mut self.meshes);
-            again =
-                self.scene.draw(&self.gpu, &mut self.egui_renderer, &mut encoder, viewport, &frame);
+            let frames = editor.frames(viewport, &mut self.meshes);
+            again = self.scene.draw(
+                &self.gpu,
+                &mut self.egui_renderer,
+                &mut encoder,
+                viewport,
+                &frames,
+            );
         }
 
         // egui insists every texture change is consumed, so drain rather than borrow.
