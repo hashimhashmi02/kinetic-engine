@@ -4,6 +4,7 @@ use glam::DVec2;
 use serde::{Deserialize, Serialize};
 
 use crate::color::{palette, LinearRgba};
+use crate::gradient::Gradient;
 use crate::image::{ImageData, ImageError};
 use crate::path::PathData;
 pub use crate::shape::Shape;
@@ -95,6 +96,9 @@ pub struct Props {
     /// Glow spread, a standard deviation in scene units.
     #[serde(default = "default_glow_radius")]
     pub glow_radius: f64,
+    /// Not animated: a gradient used instead of the fill colour.
+    #[serde(default)]
+    pub gradient: Option<Gradient>,
 }
 
 fn default_glow_radius() -> f64 {
@@ -117,6 +121,7 @@ impl Default for Props {
             blur: 0.0,
             glow: 0.0,
             glow_radius: default_glow_radius(),
+            gradient: None,
         }
     }
 }
@@ -198,6 +203,13 @@ macro_rules! style_setters {
         /// Sets the fill colour.
         pub fn fill(mut self, color: LinearRgba) -> Self {
             self.props.fill = color;
+            self
+        }
+
+        /// Fills with `gradient` instead of a flat colour. Its geometry is in the node's own
+        /// units, so it moves, scales and turns with the node.
+        pub fn fill_gradient(mut self, gradient: $crate::Gradient) -> Self {
+            self.props.gradient = Some(gradient);
             self
         }
 

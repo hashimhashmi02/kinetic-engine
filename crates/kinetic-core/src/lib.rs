@@ -7,6 +7,7 @@ pub mod abi;
 pub mod bezier;
 pub mod color;
 pub mod ease;
+pub mod gradient;
 pub mod image;
 pub mod lerp;
 pub mod morph;
@@ -26,6 +27,7 @@ pub use bezier::CubicBezier;
 pub use color::LinearRgba;
 pub use ease::Ease;
 pub use glam::{DAffine2, DMat2, DVec2};
+pub use gradient::{Gradient, GradientKind, GradientStop};
 pub use image::{ImageData, ImageError, ImageFormat};
 pub use lerp::Lerp;
 pub use node::{
