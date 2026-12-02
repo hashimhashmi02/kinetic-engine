@@ -117,12 +117,25 @@ Settle time is the smallest `t` after which the envelope `e^(-z w0 t)` (or the s
 - **`text_to`.** The new text is shaped in the same style at the current anchor and matched glyph for glyph in reading order: each matched glyph morphs into its new glyph (prepared like any morph) and slides to its new place. Leftover old glyphs shrink to scale 0 about their baseline pivot. Extra new glyphs become new nodes, created at scale 0 and drawn above everything added earlier, that grow to full size. Afterwards the text's glyph list is the new one.
 - **Quality.** `kinetic-render/tests/text_quality.rs` compares rendered glyphs with an exact-coverage rasteriser at 1x and 2x: ink matches within 1% and edge pixels are off by about 0.08 on average, the limit of 4x MSAA's five coverage levels.
 
+## Scene features
+
+- **Groups.** `Group` draws nothing; `Scene::add_to(&parent, node)` puts any node inside another. Evaluation resolves each node's world transform (the parent's, then the node's scale, rotation and position) and its opacity times its ancestors'. Props stay local. Nodes draw depth first: a node, then its children in the order they were added; without groups that is creation order.
+- **Images.** `Image::from_bytes(include_bytes!(..))` keeps the encoded PNG or JPEG and reads only its header (`imagesize`) for the size, so a timeline carries its images and stays pure; on the wire the bytes are base64. Shown at one scene unit per pixel unless `width`, `height` or `size` say otherwise.
+- **Camera.** `Scene::camera()` is one node whose position is the point mid-frame, rotation turns the view and scale is the zoom (`pan_to`, `zoom_to`, `rotate_to`). `FrameState::view` is the inverse of its placement. Nodes inside the camera stay fixed on screen.
+- **Effects.** `blur`, `glow` and `glow_radius` are animatable properties of any node and of the camera; they apply to the node and everything inside it, or on the camera to the whole frame.
+- **Gradients.** `Gradient::linear` and `Gradient::radial` with up to 8 stops, in the node's own space, set with `fill_gradient`; stops blend in linear premultiplied colour.
+- **Motion blur.** `Scene::set_motion_blur(shutter, samples)`; `MotionBlur::times` gives a frame's sample times, centred on it and computed from its time alone.
+
 ## Renderer
 
-- Surface or offscreen target, `Rgba8UnormSrgb` output, 4x MSAA colour attachment.
-- One pipeline for solid-colour triangles with per-node transform and colour in a uniform buffer array. Blending is premultiplied alpha in linear space.
-- Post stack: an ordered list of fullscreen passes ping-ponging between two textures. Blur is separable Gaussian; glow is threshold, blur, add. Motion blur averages `n` sub-frame evaluations across the shutter interval, which is cheap because any `t` can be evaluated directly.
-- The renderer takes a `FrameState` and a target; it knows nothing about time.
+- Surface or offscreen target, `Rgba8UnormSrgb` output, 4x MSAA colour attachment. Blending is premultiplied alpha in linear space.
+- **Paint.** One pipeline for all items. Each vertex names its item's paint in a storage buffer: solid, linear or radial gradient, or image, with the inverse of the node's transform so the fragment shader works in the node's own space. Items sharing a texture draw in one call.
+- **Transforms.** Lowering folds the camera's view into each node's world transform and tessellates in frame units, so zoomed curves stay smooth; picking and bounds use the same frame units.
+- **Images.** Decoded once per image (by content hash) with a CPU mip chain, sampled as sRGB so filtering happens in linear light, shared across nodes and frames, dropped after 120 unused draws. An undecodable image is a magenta checkerboard.
+- **Layers and the post stack.** A node with a blur or glow draws its subtree on a half-float layer (multisampled, resolved), which is blurred along each axis between ping-pong targets (separable Gaussian, at most 192 taps a side) and composited back in its place; glow adds a blurred copy scaled by its strength. Layers nest, one target set per depth. The camera's layer covers the frame.
+- **Motion blur.** `draw_average` renders each sample into a layer and adds it, weighted, into a float accumulator, then writes the average to the target.
+- The renderer takes `Frame`s; it knows nothing about time.
+- **Measured** with `kinetic bench` (release, RTX 3050 laptop, 1920x1080, every frame after the ~21 ms first): hello 0.20 ms mean, 0.78 ms worst; morph 0.52 / 1.55 ms; text 0.47 / 1.96 ms. A 1080p preview holds 60 fps with room to spare.
 
 ## Hot reload
 
@@ -176,6 +189,15 @@ Built in M3. A scene is a crate whose library is a `cdylib` (plus `rlib`, so its
 
 Record choices here as they are made, newest first, one line each with the reason.
 
+- Effects apply to a node and its subtree through offscreen layers, not as one frame-wide post stack: a glow on a title or a blur on a background is what scenes need; the camera's effects give the frame-wide case.
+- Glow adds a blurred copy of the layer with no brightness threshold, since a node chooses to glow; a threshold would only matter for frame-wide bloom.
+- Layers are drawn in half floats, so glows can exceed 1 before compositing and blurs do not band.
+- The camera's view is folded into every node's transform before tessellation rather than applied in the vertex shader, so zoomed curves are flattened for their size on screen and picking needs no extra step; rotating or zooming the camera costs re-tessellation, like animating any node's scale.
+- Nodes inside the camera are placed in frame coordinates (the camera's placement includes 1 / zoom), which makes them on-screen overlays.
+- Images travel inside the timeline as encoded bytes instead of file paths, so a timeline is self-contained and hot reload, export and the editor need no asset folder; decoding happens only in the renderer.
+- Gradients are not animated: they are set when a node is made, while the fill colour stays animatable. Animating stops can come later as a value kind.
+- Motion blur samples are centred on the frame time, so a still frame and its blurred version line up.
+- Group opacity multiplies into each child rather than fading the group as one layer, which keeps groups free of offscreen passes; overlapping children show through each other.
 - The editor depends on `kinetic-export` so its export dialog writes exactly what `kinetic render` writes; exports run on their own thread and GPU device so the editor stays responsive.
 - Frame stepping uses 60 fps, the default export rate, and computes times from frame indices, so stepping lands on exported frames.
 - The viewport camera's zoom 1 means "the scene fits"; panning and zooming change only what the viewport shows, never the scene or an export.
