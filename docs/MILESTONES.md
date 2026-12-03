@@ -132,7 +132,7 @@ See `LANDING.md`: a scroll-driven paper cut-out journey through Old Delhi with K
 - [x] Plain section: install, quickstart, features, footer
 - [x] Fallback stills for no WebGL and reduced motion; phone tuning
 - [x] Signboard script text confirmed by the user
-- [ ] Accessibility and performance pass (budgets in LANDING.md)
+- [x] Accessibility and performance pass (budgets in LANDING.md)
 - [x] GitHub Pages deploy workflow
 
 ## M10 — The film and 1.0 (`v1.0.0`)

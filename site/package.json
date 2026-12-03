@@ -17,6 +17,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "harfbuzzjs": "^1.6.4"
+    "harfbuzzjs": "^1.6.4",
+    "puppeteer-core": "^26.0.0"
   }
 }

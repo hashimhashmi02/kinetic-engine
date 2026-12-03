@@ -77,11 +77,27 @@ The street is layered cut paper, to match Kin, so it is drawn as SVG. Things tha
 
 Difference from the first plan: the street itself is SVG paper layers, not a modelled 3D scene.
 
+## Budgets
+
+Measured on the production build (`pnpm build && pnpm preview`).
+
+| Check | Budget | Measured (3 Dec 2026) |
+|---|---|---|
+| Lighthouse, mobile | performance 90+, accessibility 100 | 97, 100 (best practices 100, SEO 100) |
+| Lighthouse, desktop | performance 90+, accessibility 100 | 100, 100 (best practices 100, SEO 100) |
+| Total transfer | at most 600 KB | 527 KB, Three.js included |
+| Total blocking time, mobile | at most 300 ms | 190 ms |
+| Scroll frames, laptop 1440x900 | p95 at most 16.7 ms | p95 7.2 ms, mean 7.1 ms |
+| Scroll frames, phone 390x844 at 4x slower CPU | mean at most 16.7 ms, p95 at most 33.3 ms | mean 15.2 ms, p95 20.9 ms |
+
+`node scripts/frames.mjs <url>` scrolls the whole journey in headless Chrome and checks the frame budgets; Lighthouse covers the rest (`npx lighthouse <url> --form-factor=mobile`). The budgets were set after a first measurement, from the plan's target of 90+ and a phone that averages 60 fps. What moved the numbers: Three.js now starts when the browser is idle after the first paint rather than straight after it, and shares one material per colour, which took mobile blocking time from 1.6 s to 0.2 s; the timeline's chapter buttons keep their names on phones; and the playhead is a 28 px target.
+
+Accessibility as built: captions and code are real text in reading order, the chapter markers are named buttons, the playhead is a keyboard slider, every control has a visible focus ring, and the spring dials are labelled. `?still` and `?nowebgl` force the two fallbacks for checking.
+
 ## Still to do
 
 - Photo references are linked in `site/reference/README.md`. The brass shops, the paper market and the rooftops at dusk have no Commons photo yet and are drawn from general knowledge.
-- Performance and accessibility have not been measured (Lighthouse), and the page has not been tried on a real phone. The Three.js chunk is about 530 KB before compression.
-- Reduced-motion mode is written but has not been exercised in a browser.
+- The page has been checked in emulated phone sizes and with a slowed CPU, not on a real phone.
 - Portfolio phase: named shopfronts that open onto projects.
 
 ## Done when
