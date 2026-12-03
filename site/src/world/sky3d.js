@@ -6,20 +6,45 @@
 // up with the near street layer exactly; negative z is further away. Like everything
 // else on the page, every position is a function of the master time t.
 
-import * as THREE from "three";
+// Named imports, so the bundle carries only the parts of Three.js used here.
+import {
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  Float32BufferAttribute,
+  Group,
+  InstancedMesh,
+  Line,
+  LineBasicMaterial,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+} from "three";
 import { clamp, lerp, outCubic, rng, smooth, span } from "./math.js";
 
 const DIST = 1500;
-const PAPER = { side: THREE.DoubleSide };
+const PAPER = { side: DoubleSide };
+
+// One material per colour, shared by every sheet of that colour.
+const materials = new Map();
+function paper(color) {
+  if (!materials.has(color)) materials.set(color, new MeshBasicMaterial({ color, ...PAPER }));
+  return materials.get(color);
+}
 
 function tri(points, color) {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(points.flat(), 3));
-  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, ...PAPER }));
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(points.flat(), 3));
+  return new Mesh(geometry, paper(color));
 }
 
 function makeBird() {
-  const bird = new THREE.Group();
+  const bird = new Group();
   bird.add(tri([[-13, 0, 0], [0, 5, 0], [0, -4, 0], [0, 5, 0], [15, 1, 0], [0, -4, 0]], "#9a9aa6"));
   bird.add(tri([[13, 4, 0], [20, 3, 0], [14, 0, 0]], "#8a8a96"));
   // Wings are hinged along the body and reach toward and away from the camera.
@@ -31,7 +56,7 @@ function makeBird() {
 }
 
 function makeKite(color, dark) {
-  const kite = new THREE.Group();
+  const kite = new Group();
   const half = (side, tone) => {
     const mesh = tri([[0, 46, 0], [side * 38, 6, 0], [0, -46, 0]], tone);
     mesh.rotation.y = side * 0.38; // folded along the spine
@@ -43,10 +68,11 @@ function makeKite(color, dark) {
 }
 
 export function createSky(canvas, steps) {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(30, 1, 10, 6000);
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
+  // Sharp enough for paper flecks and birds; phones draw fewer pixels to keep the frame rate.
+  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 760 ? 1.5 : 2));
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(30, 1, 10, 6000);
   let visibleHeight = 900;
 
   // Pigeons on the mosque steps.
@@ -67,6 +93,7 @@ export function createSky(canvas, steps) {
   const tones = [["#c9973f", "#a3782c"], ["#5f8f8a", "#487370"], ["#d9c48f", "#b7a26f"], ["#7a5f8f", "#5f4873"], ["#d8402f", "#a92c22"], ["#9fb3a8", "#7f958a"]];
   const kites = [];
   const strings = [];
+  const stringMaterial = new LineBasicMaterial({ color: "#efe7d6", transparent: true, opacity: 0.45 });
   for (let i = 0; i < 22; i++) {
     const dusk = i >= 9;
     const [color, dark] = tones[i % tones.length];
@@ -79,10 +106,7 @@ export function createSky(canvas, steps) {
     };
     mesh.scale.setScalar(kite.size);
     scene.add(mesh);
-    const line = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
-      new THREE.LineBasicMaterial({ color: "#efe7d6", transparent: true, opacity: 0.45 }),
-    );
+    const line = new Line(new BufferGeometry().setFromPoints([new Vector3(), new Vector3()]), stringMaterial);
     scene.add(line);
     kites.push(kite);
     strings.push(line);
@@ -90,16 +114,16 @@ export function createSky(canvas, steps) {
 
   // Paper flecks.
   const COUNT = 80;
-  const flecks = new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 5), new THREE.MeshBasicMaterial({ ...PAPER, transparent: true, opacity: 0.75 }), COUNT);
+  const flecks = new InstancedMesh(new PlaneGeometry(9, 5), new MeshBasicMaterial({ ...PAPER, transparent: true, opacity: 0.75 }), COUNT);
   const fleckData = [];
-  const tint = new THREE.Color();
+  const tint = new Color();
   for (let i = 0; i < COUNT; i++) {
     fleckData.push({ x: r.range(0, 2600), y: r.range(140, 820), z: r.range(-700, 420), v: r.range(260, 640), ph: r.range(0, 6), s: r.range(0.5, 1.4) });
     flecks.setColorAt(i, tint.set(i % 6 ? "#efe7d6" : "#d8402f"));
   }
   flecks.frustumCulled = false;
   scene.add(flecks);
-  const dummy = new THREE.Object3D();
+  const dummy = new Object3D();
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;

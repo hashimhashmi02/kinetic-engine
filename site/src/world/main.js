@@ -176,9 +176,14 @@ const dustEls = $$("#dust path");
 
 // Flying things are drawn by Three.js when WebGL is available. Without it, the SVG
 // pigeons and flecks above stand in.
-// Three.js is loaded after first paint so the street appears without waiting for it.
+// Three.js waits until the browser is idle after the first paint, so neither the street
+// nor the first scroll waits for it; until then the SVG pigeons and flecks stand in.
 let sky = null;
-(forceNoGl ? Promise.reject(new Error("WebGL turned off with ?nowebgl")) : import("./sky3d.js"))
+const idle = () =>
+  new Promise((resolve) =>
+    "requestIdleCallback" in window ? requestIdleCallback(resolve, { timeout: 2500 }) : setTimeout(resolve, 600),
+  );
+(forceNoGl ? Promise.reject(new Error("WebGL turned off with ?nowebgl")) : idle().then(() => import("./sky3d.js")))
   .then(({ createSky }) => {
     sky = createSky($("#sky3d"), world.steps);
     $("#birds").style.display = "none";
