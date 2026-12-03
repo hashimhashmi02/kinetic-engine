@@ -303,7 +303,9 @@ cargo run -p kinetic-cli -- preview scenes/hello</code></pre>
       .mark span { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); white-space: nowrap; text-shadow: 0 1px 8px #000; transition: color 0.2s; }
       .mark:hover span, .mark[aria-current="step"] span { color: var(--text); }
       .mark[aria-current="step"]::after, .mark:hover::after { background: var(--accent); border-color: var(--accent); }
-      #playhead { position: absolute; top: 20px; width: 3px; height: 22px; margin-left: -1.5px; background: var(--text); border-radius: 2px; box-shadow: 0 0 0 4px #14111866; }
+      /* The handle is a 28 px target around a thin drawn bar, so it is easy to grab. */
+      #playhead { position: absolute; top: 17px; width: 28px; height: 28px; margin-left: -14px; border-radius: 4px; cursor: grab; touch-action: none; }
+      #playhead::before { content: ""; position: absolute; left: 12.5px; top: 3px; width: 3px; height: 22px; background: var(--text); border-radius: 2px; box-shadow: 0 0 0 4px #14111866; }
 
       .plain { max-width: 46rem; margin: 0 auto; padding: 120px clamp(16px, 4vw, 32px) 96px; }
       .plain h2 { font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1; margin-bottom: 20px; }
@@ -327,8 +329,9 @@ cargo run -p kinetic-cli -- preview scenes/hello</code></pre>
         #spring-panel { top: 64px; right: 50%; transform: translateX(50%); width: min(94vw, 24rem); padding: 8px 12px; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0; font-size: 0.8125rem; }
         #spring-panel svg { display: none; }
         #spring-panel p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-        .mark span { display: none; }
-        .mark[aria-current="step"] span { display: block; }
+        /* Only the current chapter's name shows on a phone; the others stay readable to
+           screen readers, so every marker keeps its name. */
+        .mark:not([aria-current="step"]) span { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
         #auto { display: none; }
       }
       @media (prefers-reduced-motion: reduce) {
