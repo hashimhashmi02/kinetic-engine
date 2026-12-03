@@ -152,7 +152,7 @@ fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::editor::tests::timeline;
+    use crate::editor::tests::{gpu_turn, timeline};
 
     fn wait(job: &ExportJob) -> JobState {
         let deadline = Instant::now() + Duration::from_secs(120);
@@ -173,6 +173,7 @@ mod tests {
 
     #[test]
     fn renders_png_frames_in_the_background() {
+        let _turn = gpu_turn();
         let dir = out("frames");
         let settings = ExportSettings {
             target: Target::Frames(dir.clone()),
@@ -192,6 +193,7 @@ mod tests {
 
     #[test]
     fn bad_settings_fail_with_a_reason() {
+        let _turn = gpu_turn();
         let settings = ExportSettings {
             target: Target::Video { path: out("odd").join("odd.mp4"), crf: 16 },
             width: 63,
@@ -208,6 +210,7 @@ mod tests {
 
     #[test]
     fn a_cancelled_export_stops() {
+        let _turn = gpu_turn();
         let dir = out("cancel");
         let settings = ExportSettings {
             target: Target::Frames(dir.clone()),

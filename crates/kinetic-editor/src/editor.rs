@@ -554,6 +554,14 @@ pub(crate) mod tests {
     use kinetic_core::{Circle, Ease, Scene};
 
     /// A circle that slides across the stage over two seconds.
+    /// Held by every test that makes a GPU device (exports do, on their own threads).
+    /// Creating several devices at once from parallel test threads crashes the test process
+    /// on Windows, as the render tests found, so these tests take turns.
+    pub fn gpu_turn() -> std::sync::MutexGuard<'static, ()> {
+        static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     pub fn timeline() -> Timeline {
         let mut s = Scene::new();
         let dot = s.add(Circle::new(80.0).fill(palette::red()).at((-300.0, 0.0)));
@@ -844,6 +852,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_export_dialog_renders_frames_and_reports_back() {
+        let _turn = gpu_turn();
         let dir = std::env::temp_dir().join(format!("kinetic-dialog-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut harness = harness(Editor::new(Some(timeline()), Status::Ready).named("slide"));
