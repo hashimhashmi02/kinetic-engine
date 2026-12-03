@@ -13,7 +13,7 @@ const chapters = [
     name: "Tween",
     title: "One tween wakes the street",
     body: "One move, eased: the diamonds on the road are equal steps in time. Stagger the same idea down a row of shutters.",
-    code: "s.play(rickshaw.move_to(lane_end), 2.0, ease::in_out_cubic);",
+    code: "s.play(rickshaw.move_to(lane_end), (2.0, Ease::InOutCubic));",
   },
   {
     name: "Spring",
@@ -43,7 +43,7 @@ const chapters = [
     name: "Export",
     title: "Then roll the film",
     body: "The same frames, rendered offscreen and piped to ffmpeg. What you scrubbed is what you ship.",
-    code: "kinetic render scenes/dilli -o film.mp4",
+    code: "kinetic render scenes/text -o film.mp4",
   },
 ];
 const grain =
@@ -171,17 +171,17 @@ const grain =
 
       <section id="start" class="plain">
         <h2>Run it yourself</h2>
-        <p class="lede">Kinetic is early. The street above is a web demonstration of how the engine thinks; the engine itself is being built in the open, one small commit at a time.</p>
+        <p class="lede">The street above is drawn for the web to show how the engine thinks. Kinetic itself runs natively: write a scene in Rust, watch it reload as you save, scrub it in the editor, render it to MP4.</p>
         <pre><code>git clone {repo}
 cd kinetic-engine
-cargo test --workspace</code></pre>
+cargo run -p kinetic-cli -- preview scenes/hello</code></pre>
 
         <h3>What a scene looks like</h3>
         <pre><code>{`fn scene(s: &mut Scene) {
-    let kite = s.add(Polygon::kite(80.0).fill(RED));
-    let title = s.add(Text::new("नमस्ते").size(64.0));
+    let kite = s.add(Polygon::new(4, 80.0).fill(palette::red()));
+    let title = s.add_text(Text::new("नमस्ते").size(64.0).at((0.0, -160.0)));
 
-    s.play(kite.scale_to(1.5), 0.6, ease::out_back);
+    s.play(kite.scale_to(1.5), (0.6, Ease::OutBack));
     s.parallel([kite.morph_to(Circle::new(60.0)), title.text_to("Hello")], 1.0);
     s.play(kite.move_to((300.0, 0.0)), spring().stiffness(180.0));
 }`}</code></pre>
@@ -189,11 +189,9 @@ cargo test --workspace</code></pre>
         <h3>Where it stands</h3>
         <dl class="status">
           <dt>Built</dt>
-          <dd>Linear premultiplied colour, interpolation, the first easing curves, with tests.</dd>
+          <dd>The timeline, easing curves and closed-form springs; a GPU renderer with hot reload; path and text morphing; MP4 and PNG export; an editor with a track view and inspector; groups, images, an animated camera, blur, glow, gradients and motion blur.</dd>
           <dt>Next</dt>
-          <dd>GPU renderer and preview window, timeline and combinators, closed-form springs, hot reload.</dd>
-          <dt>Planned</dt>
-          <dd>Path morphing, text as paths, MP4 export, the editor, effects.</dd>
+          <dd>A short film of Kin's walk through Purani Dilli, made in Kinetic, and version 1.0.</dd>
         </dl>
         <p><a href={`${repo}/blob/main/docs/MILESTONES.md`}>Read the milestone list</a></p>
 
