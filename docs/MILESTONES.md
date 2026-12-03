@@ -131,7 +131,7 @@ See `LANDING.md`: a scroll-driven paper cut-out journey through Old Delhi with K
 - [x] Chapter 7 Dusk over the old city (export) and CTA
 - [x] Plain section: install, quickstart, features, footer
 - [ ] Fallback stills for no WebGL and reduced motion; phone tuning
-- [ ] Signboard script text confirmed by the user
+- [x] Signboard script text confirmed by the user
 - [ ] Accessibility and performance pass (budgets in LANDING.md)
 - [x] GitHub Pages deploy workflow
 

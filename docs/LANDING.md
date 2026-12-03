@@ -49,7 +49,7 @@ Collect photo references for each stretch before modelling, and keep them in `si
 - Chawri Bazar specifically: brass, copper and paper trade, wedding card shops.
 - Jama Masjid: red sandstone and white marble, three domes with black stripes, two tall minarets, the broad flight of steps.
 
-Jama Masjid is a working place of worship. Show its exterior, steps and skyline with care. No jokes at its expense, no characters climbing on it, nothing inside the prayer hall. Kin sits quietly on the public steps. Signboard text in Hindi and Urdu must be real, correctly shaped words reviewed by a reader of each script; the user should confirm these before launch.
+Jama Masjid is a working place of worship. Show its exterior, steps and skyline with care. No jokes at its expense, no characters climbing on it, nothing inside the prayer hall. Kin sits quietly on the public steps. Signboard text in Hindi and Urdu must be real, correctly shaped words reviewed by a reader of each script. Confirmed by the user on 2026-12-03: the painter's board नमस्ते → آداب → Hello, and the shop signs चाय / چائے, पतंग / پتنگ, मिठाई, मसाले, किताबें / کتابیں, कपड़ा and पीतल. Any new word goes back to the user before launch.
 
 ## Visual direction
 
@@ -79,7 +79,6 @@ Difference from the first plan: the street itself is SVG paper layers, not a mod
 
 ## Still to do
 
-- Signboard words in Hindi and Urdu need the user's confirmation.
 - Photo references were not gathered; the street is drawn from general knowledge of the area.
 - Performance and accessibility have not been measured (Lighthouse), and the page has not been tried on a real phone. The Three.js chunk is about 530 KB before compression.
 - Reduced-motion mode is written but has not been exercised in a browser.
