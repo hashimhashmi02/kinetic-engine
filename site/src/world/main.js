@@ -19,7 +19,11 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
 const journey = $("#journey");
-const forceStill = new URLSearchParams(location.search).has("still");
+// ?still forces the reduced-motion version and ?nowebgl the version without Three.js, so
+// both fallbacks can be checked in any browser.
+const params = new URLSearchParams(location.search);
+const forceStill = params.has("still");
+const forceNoGl = params.has("nowebgl");
 const reducedQuery = matchMedia("(prefers-reduced-motion: reduce)");
 const reduced = { get matches() { return forceStill || reducedQuery.matches; } };
 
@@ -174,7 +178,7 @@ const dustEls = $$("#dust path");
 // pigeons and flecks above stand in.
 // Three.js is loaded after first paint so the street appears without waiting for it.
 let sky = null;
-import("./sky3d.js")
+(forceNoGl ? Promise.reject(new Error("WebGL turned off with ?nowebgl")) : import("./sky3d.js"))
   .then(({ createSky }) => {
     sky = createSky($("#sky3d"), world.steps);
     $("#birds").style.display = "none";
@@ -231,10 +235,11 @@ function window4(t, a, b, c, d) {
 function render(t, blink) {
   const x = kinX(t);
   // Kin stands left of centre on wide screens and near the centre on narrow ones, where
-  // only the middle of the 1600-unit frame is visible.
+  // only the middle of the 1600-unit frame is visible. The extra push towards the mosque
+  // shrinks there too, or Kin would leave the frame on a phone.
   const visible = Math.min(1600, (900 * innerWidth) / innerHeight);
   const narrow = clamp((1600 - visible) / 900);
-  const cam = clamp(x - lerp(640, 790, narrow) + track(camExtra, t) * lerp(1, 0.5, narrow), 0, CAM_MAX);
+  const cam = clamp(x - lerp(640, 790, narrow) + track(camExtra, t) * lerp(1, 0.2, narrow), 0, CAM_MAX);
 
   for (const layer of layers) {
     const off = cam * layer.p;

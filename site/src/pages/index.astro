@@ -323,10 +323,12 @@ cargo test --workspace</code></pre>
       @media (max-width: 760px) {
         #journey { height: 820vh; }
         .cap, .cap-title .cap-body { bottom: 76px; }
-        .cap code { font-size: 0.75rem; }
-        #spring-panel { top: 76px; right: 50%; transform: translateX(50%); width: min(92vw, 20rem); padding: 10px 12px; }
+        /* Code wraps rather than running off a phone's edge. */
+        .cap code { font-size: 0.75rem; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+        /* A slim strip of two dials, so the signboards it tunes stay in view. */
+        #spring-panel { top: 64px; right: 50%; transform: translateX(50%); width: min(94vw, 24rem); padding: 8px 12px; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0; font-size: 0.8125rem; }
         #spring-panel svg { display: none; }
-        #spring-panel p { min-height: 0; }
+        #spring-panel p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
         .mark span { display: none; }
         .mark[aria-current="step"] span { display: block; }
         #auto { display: none; }
