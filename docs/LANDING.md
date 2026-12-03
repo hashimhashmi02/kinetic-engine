@@ -79,7 +79,7 @@ Difference from the first plan: the street itself is SVG paper layers, not a mod
 
 ## Still to do
 
-- Photo references were not gathered; the street is drawn from general knowledge of the area.
+- Photo references are linked in `site/reference/README.md`. The brass shops, the paper market and the rooftops at dusk have no Commons photo yet and are drawn from general knowledge.
 - Performance and accessibility have not been measured (Lighthouse), and the page has not been tried on a real phone. The Three.js chunk is about 530 KB before compression.
 - Reduced-motion mode is written but has not been exercised in a browser.
 - Portfolio phase: named shopfronts that open onto projects.

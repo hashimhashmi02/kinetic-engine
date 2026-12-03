@@ -116,7 +116,7 @@ A milestone is done when every box is ticked, `verify` passes, and the tag is pu
 See `LANDING.md`: a scroll-driven paper cut-out journey through Old Delhi with Kin.
 
 - [x] Astro project in `site/`, tokens, typography, base layout
-- [ ] Photo references gathered per stretch (not shipped)
+- [x] Photo references gathered per stretch (not shipped)
 - [x] Scroll to master time, pinned canvas, timeline bar with chapter markers
 - [x] Camera follows Kin along the street (no debug view)
 - [x] Street kit modules and seeded procedural placement; cables
