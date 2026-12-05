@@ -74,12 +74,19 @@ pub enum LineJoin {
 /// Every animatable property of a node, resolved to a value.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Props {
+    /// Where the node's origin sits in its parent's space.
     pub position: DVec2,
+    /// Horizontal and vertical scale; 1 is natural size.
     pub scale: DVec2,
+    /// Turn about the origin, in radians, counterclockwise.
     pub rotation: f64,
+    /// From 0 (invisible) to 1; multiplies down through children.
     pub opacity: f64,
+    /// The fill colour, used when there is no gradient.
     pub fill: LinearRgba,
+    /// The outline colour.
     pub stroke: LinearRgba,
+    /// The outline width in scene units; 0 for no outline.
     pub stroke_width: f64,
     /// Drawn part of the outline: (start, end) as fractions of its length.
     pub trim: DVec2,
@@ -169,7 +176,9 @@ impl Props {
 /// belongs to, if any.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NodeDef {
+    /// What the node draws.
     pub shape: Shape,
+    /// Its properties before any animation.
     pub initial: Props,
     /// The group (or any node) this one moves, turns, scales and fades with. Always
     /// created before this node, so its id is smaller.

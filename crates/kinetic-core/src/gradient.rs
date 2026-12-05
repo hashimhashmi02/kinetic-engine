@@ -12,10 +12,20 @@ pub const MAX_STOPS: usize = 8;
 /// gradient moves, scales and turns with the node.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum GradientKind {
-    /// From the first stop at \`from\` to the last at \`to\`, constant across.
-    Linear { from: DVec2, to: DVec2 },
-    /// From the first stop at \`center\` to the last on the circle of \`radius\`.
-    Radial { center: DVec2, radius: f64 },
+    /// From the first stop at `from` to the last at `to`, constant across.
+    Linear {
+        /// Where the first stop sits.
+        from: DVec2,
+        /// Where the last stop sits.
+        to: DVec2,
+    },
+    /// From the first stop at `center` to the last on the circle of `radius`.
+    Radial {
+        /// Where the first stop sits.
+        center: DVec2,
+        /// How far out the last stop sits.
+        radius: f64,
+    },
 }
 
 /// One colour at one place along a gradient.
@@ -23,6 +33,7 @@ pub enum GradientKind {
 pub struct GradientStop {
     /// Where, from 0 (start) to 1 (end).
     pub offset: f64,
+    /// The colour there.
     pub color: LinearRgba,
 }
 
@@ -31,6 +42,7 @@ pub struct GradientStop {
 /// the first and last colours.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Gradient {
+    /// Linear or radial, and where it runs.
     pub kind: GradientKind,
     stops: [GradientStop; MAX_STOPS],
     count: usize,

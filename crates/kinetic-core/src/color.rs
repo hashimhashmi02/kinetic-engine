@@ -7,9 +7,13 @@
 /// Linear-light RGBA with premultiplied alpha.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LinearRgba {
+    /// Red, already multiplied by alpha.
     pub r: f32,
+    /// Green, already multiplied by alpha.
     pub g: f32,
+    /// Blue, already multiplied by alpha.
     pub b: f32,
+    /// Alpha: 0 is transparent, 1 opaque.
     pub a: f32,
 }
 

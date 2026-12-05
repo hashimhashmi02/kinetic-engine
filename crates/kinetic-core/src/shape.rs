@@ -18,26 +18,62 @@ const KAPPA: f64 = 0.552_284_749_830_793_4;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Shape {
     /// A circle.
-    Circle { radius: f64 },
+    Circle {
+        /// The radius.
+        radius: f64,
+    },
     /// An axis-aligned rectangle.
-    Rect { size: DVec2 },
+    Rect {
+        /// Width and height.
+        size: DVec2,
+    },
     /// A rectangle with circular corners. The radius is clamped to half the shorter side.
-    RoundedRect { size: DVec2, radius: f64 },
+    RoundedRect {
+        /// Width and height.
+        size: DVec2,
+        /// The corner radius.
+        radius: f64,
+    },
     /// A regular polygon with a vertex at the top. At least three sides.
-    Polygon { sides: u32, radius: f64 },
+    Polygon {
+        /// How many sides.
+        sides: u32,
+        /// The distance from the centre to each vertex.
+        radius: f64,
+    },
     /// A star with a point at the top. At least two points.
-    Star { points: u32, outer: f64, inner: f64 },
+    Star {
+        /// How many points.
+        points: u32,
+        /// The distance from the centre to each point.
+        outer: f64,
+        /// The distance from the centre to each notch between points.
+        inner: f64,
+    },
     /// A straight line between two points. It has no area, so it shows only when stroked.
-    Line { from: DVec2, to: DVec2 },
+    Line {
+        /// One end.
+        from: DVec2,
+        /// The other end.
+        to: DVec2,
+    },
     /// Any path.
     Path(PathData),
     /// Closed polygons, one per contour. Morphing produces these: two outlines with the
     /// same number of contours and points interpolate point by point.
-    Outline { contours: Vec<Vec<DVec2>> },
+    Outline {
+        /// The polygons, each a list of corners.
+        contours: Vec<Vec<DVec2>>,
+    },
     /// Nothing: a group draws only its children.
     Group,
     /// A picture filling a `size` rectangle centred on the origin.
-    Image { data: std::sync::Arc<crate::image::ImageData>, size: DVec2 },
+    Image {
+        /// The decoded picture, shared rather than copied.
+        data: std::sync::Arc<crate::image::ImageData>,
+        /// The rectangle it fills.
+        size: DVec2,
+    },
 }
 
 impl Shape {

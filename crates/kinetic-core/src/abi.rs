@@ -30,8 +30,11 @@ pub const STATUS_NULL: u32 = 3;
 #[repr(C)]
 #[derive(Debug)]
 pub struct SceneBytes {
+    /// The first byte of the buffer.
     pub ptr: *mut u8,
+    /// How many bytes are filled.
     pub len: usize,
+    /// How many bytes were allocated, needed to free the buffer.
     pub cap: usize,
 }
 

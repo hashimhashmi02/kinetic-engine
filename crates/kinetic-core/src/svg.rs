@@ -11,7 +11,9 @@ use crate::path::PathData;
 /// stopped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SvgPathError {
+    /// The byte offset where reading stopped.
     pub offset: usize,
+    /// What was wrong there.
     pub reason: &'static str,
 }
 

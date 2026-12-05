@@ -24,6 +24,7 @@ pub enum PathEl {
 /// A path made of one or more subpaths.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PathData {
+    /// The drawing commands, in order.
     pub els: Vec<PathEl>,
 }
 
@@ -31,7 +32,9 @@ pub struct PathData {
 /// when `closed`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Contour {
+    /// The corners, in drawing order.
     pub points: Vec<DVec2>,
+    /// Whether the last point joins back to the first.
     pub closed: bool,
 }
 

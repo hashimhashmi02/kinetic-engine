@@ -58,10 +58,13 @@ impl MotionBlur {
 /// One node at one moment.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NodeState {
+    /// Which node this is.
     pub id: NodeId,
+    /// What it draws at this moment; morphs change it over time.
     pub shape: Shape,
     /// The node's own properties, relative to its parent.
     pub props: Props,
+    /// The node it belongs to, if any.
     pub parent: Option<NodeId>,
     /// Node space to scene space: the parent's transform, then the node's position,
     /// rotation and scale.
@@ -91,8 +94,11 @@ impl NodeState {
 /// The whole scene at one moment: what the renderer draws.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameState {
+    /// The moment, in seconds.
     pub time: f64,
+    /// The frame's width and height in scene units.
     pub size: DVec2,
+    /// The colour behind everything.
     pub background: LinearRgba,
     /// In creation order; see [`FrameState::draw_order`] for drawing order.
     pub nodes: Vec<NodeState>,

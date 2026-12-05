@@ -23,7 +23,12 @@ pub enum WireError {
     /// The bytes do not start with the Kinetic header.
     NotATimeline,
     /// The scene was built against a different version of the format.
-    Version { found: u32, expected: u32 },
+    Version {
+        /// The version in the bytes.
+        found: u32,
+        /// The version this build reads.
+        expected: u32,
+    },
     /// The header was fine but the payload could not be encoded or decoded.
     Malformed(String),
 }

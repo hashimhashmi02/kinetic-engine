@@ -43,12 +43,16 @@ impl Curve {
 /// One change: from `from` at `start` to `to` at `start + duration`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Segment {
+    /// When the change begins, in seconds.
     pub start: f64,
+    /// How long it takes, in seconds.
     pub duration: f64,
     /// The track's value at `start`, resolved when the segment was created, so evaluating
     /// a segment never depends on evaluating another.
     pub from: Value,
+    /// The value at `start + duration`.
     pub to: Value,
+    /// How the value moves from `from` to `to`.
     pub curve: Curve,
 }
 
@@ -76,9 +80,13 @@ impl Segment {
 /// takes over from wherever the older one had got to.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Track {
+    /// The node it animates.
     pub node: NodeId,
+    /// The property it animates.
     pub property: PropertyId,
+    /// The value before the first segment.
     pub initial: Value,
+    /// The changes, sorted by start time.
     pub segments: Vec<Segment>,
 }
 

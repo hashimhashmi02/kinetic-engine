@@ -2,6 +2,7 @@
 //!
 //! Everything in this crate is deterministic: the same inputs always produce the same
 //! outputs, with no dependence on the wall clock, randomness or iteration order.
+#![warn(missing_docs)]
 
 pub mod abi;
 pub mod bezier;

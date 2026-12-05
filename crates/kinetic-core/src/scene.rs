@@ -36,7 +36,9 @@ use text::{TextEdit, TextState};
 /// `(0.6, CubicBezier::EASE)` or a [`Spring`], whose duration is its settle time.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Timing {
+    /// How long, in seconds.
     pub duration: f64,
+    /// How progress moves through that time.
     pub curve: Curve,
 }
 
