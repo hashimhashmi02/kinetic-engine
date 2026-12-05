@@ -315,8 +315,7 @@ impl Kin {
             self.back_kite.fade_to(on(p.kite_on_back)),
             self.placket.move_to((turn * 9.0, 0.0)),
             self.scarf.move_to((-12.0 - turn * 6.0, NECK + 6.0)),
-            self.tails[0].rotate_to(-(32.0 * 0.8 * p.scarf / 46.0).atan()),
-            self.tails[1].rotate_to(-(32.0 * p.scarf / 62.0).atan()),
+            self.scarf(p.scarf),
             self.head.rotate_to(p.head.rot.to_radians()),
             self.ears.move_to((-turn * 4.0, 0.0)),
             self.fringe.move_to((turn * 3.0, 0.0)),
@@ -339,6 +338,18 @@ impl Kin {
             actions.push(self.elbow[i].each(|h| h.rotate_to(limb(arm.el))));
         }
         Action::all(actions)
+    }
+
+    /// Blows the scarf to `sway`, -1 to 1 with Kin's front positive, leaving the rest of the
+    /// pose alone. Played in a branch, it is wind during another performance; the next pose
+    /// sets the scarf again.
+    pub fn scarf(&self, sway: f64) -> Action {
+        // Each tail swings about the knot as far as its end moves in the design: 32 units
+        // per unit of sway for the front tail, a little less for the shorter back one.
+        Action::all([
+            self.tails[0].rotate_to(-(32.0 * 0.8 * sway / 46.0).atan()),
+            self.tails[1].rotate_to(-(32.0 * sway / 62.0).atan()),
+        ])
     }
 
     /// Sets the face for `pose`'s expression, with the eyes following its head turn and
@@ -669,6 +680,18 @@ mod tests {
         let dot = kin.face.eyes[0].dot.id().0 as usize;
         assert!((tl.evaluate(0.05).nodes[dot].props.scale.y - 0.1).abs() < 1e-12);
         assert_eq!(tl.evaluate(0.1).nodes[dot].props.scale.y, 1.0);
+    }
+
+    #[test]
+    fn wind_moves_only_the_scarf() {
+        let (calm, _) = timeline(|_, _| ());
+        let (windy, kin) = timeline(|s, kin| s.play(kin.scarf(1.0), 0.0));
+        let (a, b) = (calm.evaluate(0.0), windy.evaluate(0.0));
+        let moved: Vec<usize> =
+            (0..a.nodes.len()).filter(|&i| a.nodes[i].props != b.nodes[i].props).collect();
+        assert_eq!(moved, [kin.tails[0].id().0 as usize, kin.tails[1].id().0 as usize]);
+        // Toward the front is +x in Kin's frame, which a negative rotation gives here.
+        assert!(b.nodes[moved[1]].props.rotation < 0.0);
     }
 
     #[test]
