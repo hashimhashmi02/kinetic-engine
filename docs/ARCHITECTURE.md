@@ -78,7 +78,7 @@ s.wait(0.5);
 
 - `Handle<T>` is a typed, `Copy` node id. Methods on it return an `Action` (target property plus destination value); they do not mutate anything.
 - `play` takes an action and a *timing*: either a duration with an optional easing, or a spring (whose duration is its settle time). `impl Into<Timing>` covers `0.6`, `(0.6, ease::out_back)` and `spring()`.
-- `parallel` starts all actions at the cursor and advances by the longest. `sequence` chains. `stagger` offsets starts by a fixed delay.
+- `parallel` starts all actions at the cursor and advances by the longest. `sequence` chains. `stagger` offsets starts by a fixed delay. `branch` runs a closure from the cursor and then puts the cursor back, for a second line of action that overlaps the next one.
 
 ## Easing and springs
 
@@ -189,6 +189,7 @@ Built in M3. A scene is a crate whose library is a `cdylib` (plus `rlib`, so its
 
 Record choices here as they are made, newest first, one line each with the reason.
 
+- `Scene::branch` overlaps lines of action by resetting the cursor rather than adding a second timeline type, so scene code stays one list of plays; a track repairs the start value of later changes when an earlier one is added after them, so the order scene code is written in never makes a property jump.
 - Effects apply to a node and its subtree through offscreen layers, not as one frame-wide post stack: a glow on a title or a blur on a background is what scenes need; the camera's effects give the frame-wide case.
 - Glow adds a blurred copy of the layer with no brightness threshold, since a node chooses to glow; a threshold would only matter for frame-wide bloom.
 - Layers are drawn in half floats, so glows can exceed 1 before compositing and blurs do not band.

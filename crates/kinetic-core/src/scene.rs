@@ -230,6 +230,32 @@ impl Scene {
         self.end = self.end.max(self.cursor);
     }
 
+    /// Runs `f` from the current time, then puts the cursor back where it was, so what `f`
+    /// plays overlaps whatever is played next. Use it for a second line of action, such
+    /// as a camera move under a performance or a blink in the middle of a walk:
+    ///
+    /// ```
+    /// # use kinetic_core::{Circle, Scene};
+    /// let mut s = Scene::new();
+    /// let dot = s.add(Circle::new(20.0));
+    /// let camera = s.camera();
+    /// s.branch(|s| {
+    ///     s.wait(0.5);
+    ///     s.play(camera.zoom_to(1.5), 3.0);
+    /// });
+    /// s.play(dot.move_to((200.0, 0.0)), 2.0); // starts with the branch, not after it
+    /// assert_eq!(s.time(), 2.0);
+    /// assert_eq!(s.build().duration, 3.5);
+    /// ```
+    ///
+    /// When a branch and the main line change the same property, each change starts from
+    /// wherever that property has got to at its start, whichever was written first.
+    pub fn branch(&mut self, f: impl FnOnce(&mut Scene)) {
+        let cursor = self.cursor;
+        f(self);
+        self.cursor = cursor;
+    }
+
     /// Plays one change starting now, and moves the cursor to its end.
     pub fn play(&mut self, action: Action, timing: impl Into<Timing>) {
         let end = self.schedule(action, self.cursor, timing.into());
@@ -450,6 +476,39 @@ mod tests {
         assert_eq!(tl.duration, 3.0);
         assert_eq!(tl.evaluate(1.0).nodes[0].props.position, DVec2::new(100.0, 0.0));
         assert_eq!(tl.evaluate(3.0).nodes[0].props.position, DVec2::new(100.0, 100.0));
+    }
+
+    #[test]
+    fn a_branch_overlaps_what_comes_after_it() {
+        let mut s = Scene::new();
+        let a = s.add(Circle::new(10.0));
+        let b = s.add(Circle::new(10.0));
+        s.branch(|s| {
+            s.wait(1.0);
+            s.play(a.move_to((100.0, 0.0)), 2.0);
+        });
+        assert_eq!(s.time(), 0.0);
+        s.play(b.move_to((0.0, 100.0)), 1.0);
+        let tl = s.build();
+        assert_eq!(tl.duration, 3.0);
+        assert_eq!(tl.evaluate(1.0).nodes[1].props.position, DVec2::new(0.0, 100.0));
+        assert_eq!(tl.evaluate(1.0).nodes[0].props.position, DVec2::ZERO);
+        assert_eq!(tl.evaluate(3.0).nodes[0].props.position, DVec2::new(100.0, 0.0));
+    }
+
+    #[test]
+    fn a_branch_and_the_main_line_can_share_a_property() {
+        let mut s = Scene::new();
+        let dot = s.add(Circle::new(10.0));
+        s.branch(|s| {
+            s.wait(2.0);
+            s.play(dot.move_to((100.0, 0.0)), (1.0, Ease::Linear));
+        });
+        s.play(dot.move_to((0.0, 50.0)), 1.0);
+        let tl = s.build();
+        // The branch's move starts where the main line left the dot, not where it began.
+        assert_eq!(tl.evaluate(2.0).nodes[0].props.position, DVec2::new(0.0, 50.0));
+        assert_eq!(tl.evaluate(2.5).nodes[0].props.position, DVec2::new(50.0, 25.0));
     }
 
     #[test]
