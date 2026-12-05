@@ -351,6 +351,10 @@ impl Scene {
     /// [`Handle::zoom_to`] and `rotate_to`. Nodes added to the camera with
     /// [`Scene::add_to`] are placed in frame coordinates and stay put on screen, like
     /// titles over a moving shot.
+    ///
+    /// The camera draws where it falls in the scene's order, with everything inside it:
+    /// make it after the nodes its titles should cover, or before them for a backdrop that
+    /// stays put behind a moving scene.
     pub fn camera(&mut self) -> Handle<Camera> {
         let id = match self.camera {
             Some(id) => id,
