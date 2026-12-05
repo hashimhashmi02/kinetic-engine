@@ -1,0 +1,16 @@
+[package]
+name = "kin-rig"
+description = "Kin, the paper cut-out puppet, built from Kinetic paths and groups and posed with actions."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# A plain library shared by the scenes Kin appears in. It does not call
+# `kinetic_scene!`, so any number of scene crates can link it.
+
+[lints]
+workspace = true
+
+[dependencies]
+kinetic-core = { path = "../../crates/kinetic-core" }
