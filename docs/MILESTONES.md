@@ -141,6 +141,6 @@ See `LANDING.md`: a scroll-driven paper cut-out journey through Old Delhi with K
 - [x] `scenes/kin-film`: a 30 to 45 second short
 - [x] Render and embed the film on the landing page
 - [x] README with GIFs, quickstart, API tour
-- [ ] Examples gallery
+- [x] Examples gallery
 - [ ] API docs pass (`cargo doc` clean, examples compile)
 - [ ] Release notes, `v1.0.0` tag and GitHub release

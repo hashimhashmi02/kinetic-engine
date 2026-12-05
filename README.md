@@ -199,7 +199,7 @@ Frame `n` is rendered at time `n / fps`, never by adding up frame times, so a re
 
 ## Examples
 
-The scenes in [`scenes/`](scenes/) are the examples, from a first circle to the film. Open any of them with `preview`.
+The scenes in [`scenes/`](scenes/) are the examples, from a first circle to the film: `hello`, `morph`, `text`, `effects` (groups, glow, blur and the camera), `kin` (a character rig built from paths and groups) and `kin-film`. [The gallery](scenes/README.md) shows each one moving, with what it demonstrates. Open any of them with `preview`.
 
 ## The editor
 

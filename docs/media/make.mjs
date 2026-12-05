@@ -21,7 +21,7 @@ const GIFS = {
   morph: { scene: "scenes/morph", size: "480x270", fps: 15 },
   text: { scene: "scenes/text", size: "480x270", fps: 15 },
   kin: { scene: "scenes/kin", size: "480x270", fps: 15, range: "0..9" },
-  effects: { scene: "scenes/effects", size: "480x270", fps: 15 },
+  effects: { scene: "scenes/effects", size: "432x243", fps: 12 },
 };
 
 const run = (program, args) => execFileSync(program, args, { cwd: root, stdio: "inherit" });
