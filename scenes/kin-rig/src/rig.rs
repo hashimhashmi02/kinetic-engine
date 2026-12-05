@@ -312,7 +312,7 @@ impl Kin {
             self.arm_l_front.fade_to(on(turn <= 0.3)),
             self.back_kite.move_to((-turn * 18.0, -64.0)),
             self.back_kite.rotate_to(p.kite_rot.to_radians()),
-            self.back_kite.fade_to(on(p.kite_on_back)),
+            self.kite_on_back(p.kite_on_back),
             self.placket.move_to((turn * 9.0, 0.0)),
             self.scarf.move_to((-12.0 - turn * 6.0, NECK + 6.0)),
             self.scarf(p.scarf),
@@ -338,6 +338,12 @@ impl Kin {
             actions.push(self.elbow[i].each(|h| h.rotate_to(limb(arm.el))));
         }
         Action::all(actions)
+    }
+
+    /// Shows or hides the kite on Kin's back, leaving the rest of the pose alone: played
+    /// with no duration, the kite leaves the back the moment it leaves the hand.
+    pub fn kite_on_back(&self, shown: bool) -> Action {
+        self.back_kite.fade_to(on(shown))
     }
 
     /// Blows the scarf to `sway`, -1 to 1 with Kin's front positive, leaving the rest of the
@@ -680,6 +686,15 @@ mod tests {
         let dot = kin.face.eyes[0].dot.id().0 as usize;
         assert!((tl.evaluate(0.05).nodes[dot].props.scale.y - 0.1).abs() < 1e-12);
         assert_eq!(tl.evaluate(0.1).nodes[dot].props.scale.y, 1.0);
+    }
+
+    #[test]
+    fn the_back_kite_hides_on_its_own() {
+        let (tl, kin) = timeline(|s, kin| s.play(kin.kite_on_back(false), 0.0));
+        let (before, after) = (timeline(|_, _| ()).0.evaluate(0.0), tl.evaluate(0.0));
+        let changed: Vec<usize> =
+            (0..after.nodes.len()).filter(|&i| before.nodes[i].props != after.nodes[i].props).collect();
+        assert_eq!(changed, [kin.back_kite.id().0 as usize]);
     }
 
     #[test]
