@@ -208,7 +208,7 @@ impl Scene {
         Handle { id, kind: PhantomData }
     }
 
-    /// Adds `node` inside `parent`, usually a [`Group`](crate::Group): its position,
+    /// Adds `node` inside `parent`, usually a [`Group`]: its position,
     /// rotation and scale are then relative to the parent's, and its opacity is multiplied
     /// by the parent's. It is drawn with the parent, after the parent's earlier children.
     pub fn add_to<P, N: Node>(&mut self, parent: &Handle<P>, node: N) -> Handle<N> {

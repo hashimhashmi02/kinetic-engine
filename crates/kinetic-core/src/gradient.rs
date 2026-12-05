@@ -26,7 +26,7 @@ pub struct GradientStop {
     pub color: LinearRgba,
 }
 
-/// A gradient fill: up to [\`MAX_STOPS\`] colours, blended in linear light with
+/// A gradient fill: up to [`MAX_STOPS`] colours, blended in linear light with
 /// premultiplied alpha, so fading to transparent never darkens. Beyond its ends it holds
 /// the first and last colours.
 #[derive(Debug, Clone, Copy, PartialEq)]
