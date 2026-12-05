@@ -45,3 +45,8 @@ pub use text::{Align, Font, FontBook, Text, Weight};
 pub use timeline::{FrameState, MotionBlur, NodeState, Timeline};
 pub use track::{Curve, Segment, Track};
 pub use value::Value;
+
+/// The README's examples, compiled as doc tests so they stay true to the API.
+#[doc = include_str!("../../../README.md")]
+#[cfg(doctest)]
+pub struct ReadmeDoctests;
