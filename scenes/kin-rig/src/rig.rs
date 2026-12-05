@@ -692,8 +692,9 @@ mod tests {
     fn the_back_kite_hides_on_its_own() {
         let (tl, kin) = timeline(|s, kin| s.play(kin.kite_on_back(false), 0.0));
         let (before, after) = (timeline(|_, _| ()).0.evaluate(0.0), tl.evaluate(0.0));
-        let changed: Vec<usize> =
-            (0..after.nodes.len()).filter(|&i| before.nodes[i].props != after.nodes[i].props).collect();
+        let changed: Vec<usize> = (0..after.nodes.len())
+            .filter(|&i| before.nodes[i].props != after.nodes[i].props)
+            .collect();
         assert_eq!(changed, [kin.back_kite.id().0 as usize]);
     }
 
