@@ -1330,6 +1330,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kin-film"
+version = "0.0.0"
+dependencies = [
+ "kin-rig",
+ "kinetic-core",
+]
+
+[[package]]
 name = "kin-rig"
 version = "0.0.0"
 dependencies = [

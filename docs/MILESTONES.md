@@ -138,7 +138,7 @@ See `LANDING.md`: a scroll-driven paper cut-out journey through Old Delhi with K
 ## M10 — The film and 1.0 (`v1.0.0`)
 
 - [x] Kin as a 2D Kinetic scene (paths and groups)
-- [ ] `scenes/kin-film`: a 30 to 45 second short
+- [x] `scenes/kin-film`: a 30 to 45 second short
 - [ ] Render and embed the film on the landing page
 - [ ] README with GIFs, quickstart, API tour
 - [ ] Examples gallery

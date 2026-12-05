@@ -1,0 +1,18 @@
+[package]
+name = "kin-film"
+description = "Kin's first kite: a forty second short about a rooftop in the old city at dusk, made in Kinetic."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# cdylib for hot reload in the editor; rlib so tests and the kinetic binary can link it.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+kinetic-core = { path = "../../crates/kinetic-core" }
+kin-rig = { path = "../kin-rig" }
