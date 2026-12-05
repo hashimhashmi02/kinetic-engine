@@ -331,3 +331,19 @@ fn scene_groups_images_and_camera() {
     );
     golden_scene("scene_groups_images_and_camera", &s.build(), 1.0, 60.0);
 }
+
+#[test]
+fn kin_rig_in_three_poses() {
+    // Kin at rest, mid-run facing left, and flying a kite: nested joint groups under a
+    // root flipped to y-down, with a soft shadow layer under every paper sheet.
+    use kin_rig::{Kin, Pose};
+    let mut s = Scene::new();
+    s.set_size(720.0, 360.0);
+    s.set_background(LinearRgba::from_hex(0x3b2e47));
+    let poses = [(Pose::BASE, 1.0), (Pose::RUN, -1.0), (Pose::FLY, 1.0)];
+    for (i, (pose, facing)) in poses.iter().enumerate() {
+        let kin = Kin::add(&mut s, (-240.0 + 240.0 * i as f64, -160.0), 0.9);
+        s.set(kinetic_core::Action::all([kin.pose(pose), kin.facing(*facing)]));
+    }
+    golden_scene("kin_rig_in_three_poses", &s.build(), 0.0, 60.0);
+}
