@@ -40,6 +40,8 @@ pub(crate) struct TextState {
     pub style: TextStyle,
     /// The text's properties, used for glyphs added later.
     pub props: Props,
+    /// The node the glyphs belong to, if any; glyphs added later join it too.
+    pub parent: Option<NodeId>,
 }
 
 impl TextHandle {
@@ -88,6 +90,31 @@ impl Scene {
     /// Adds `text` as one path node per glyph that draws something, in reading order and
     /// drawn above everything added before.
     pub fn add_text(&mut self, text: Text) -> TextHandle {
+        self.add_text_in(text, None)
+    }
+
+    /// Adds `text` inside `parent`, like [`Scene::add_to`]: its glyphs move, turn, scale
+    /// and fade with the parent. A text inside the [camera](Scene::camera) is a title that
+    /// stays put on screen while the shot moves.
+    ///
+    /// ```
+    /// # use kinetic_core::{Scene, Text};
+    /// let mut s = Scene::new();
+    /// let camera = s.camera();
+    /// let title = s.add_text_to(&camera, Text::new("Act one").at((0.0, 300.0)));
+    /// let first = s.glyphs(title)[0].id().0 as usize;
+    /// s.play(camera.pan_to((500.0, 0.0)), 2.0);
+    /// let tl = s.build();
+    /// let (start, end) = (tl.evaluate(0.0), tl.evaluate(2.0));
+    /// // The shot moved; the title did not.
+    /// let on_screen = |f: &kinetic_core::FrameState| f.on_frame(&f.nodes[first]).translation;
+    /// assert!(on_screen(&start).distance(on_screen(&end)) < 1e-9);
+    /// ```
+    pub fn add_text_to<P>(&mut self, parent: &Handle<P>, text: Text) -> TextHandle {
+        self.add_text_in(text, Some(parent.id()))
+    }
+
+    fn add_text_in(&mut self, text: Text, parent: Option<NodeId>) -> TextHandle {
         let handle = TextHandle(self.texts.len() as u32);
         let anchor = text.props.position;
         let glyphs = text
@@ -96,11 +123,12 @@ impl Scene {
             .map(|glyph| {
                 let node = NodeId(self.nodes.len() as u32);
                 let initial = Props { position: anchor + glyph.offset, ..text.props };
-                self.nodes.push(NodeDef::new(glyph.shape, initial));
+                self.nodes.push(NodeDef { parent, ..NodeDef::new(glyph.shape, initial) });
                 (node, glyph.offset)
             })
             .collect();
-        self.texts.push(TextState { glyphs, anchor, style: text.style, props: text.props });
+        let style = text.style;
+        self.texts.push(TextState { glyphs, anchor, style, props: text.props, parent });
         handle
     }
 
@@ -150,7 +178,7 @@ impl Scene {
                 state.glyphs.iter().map(set).collect()
             }
             TextEdit::Retext(text) => {
-                let (anchor, props) = (state.anchor, state.props);
+                let (anchor, props, parent) = (state.anchor, state.props, state.parent);
                 let shapes = Text { text, style: state.style.clone(), props }.glyphs();
                 let old = std::mem::take(&mut state.glyphs);
                 let mut changes = Vec::new();
@@ -170,7 +198,8 @@ impl Scene {
                                 scale: DVec2::ZERO,
                                 ..props
                             };
-                            self.nodes.push(NodeDef::new(glyph.shape, initial));
+                            self.nodes
+                                .push(NodeDef { parent, ..NodeDef::new(glyph.shape, initial) });
                             changes.push(set(node, PropertyId::Scale, Value::Vec2(props.scale)));
                             node
                         }
@@ -205,6 +234,21 @@ mod tests {
         for (node, glyph) in tl.nodes.iter().zip(&glyphs) {
             assert_eq!(node.initial.position, DVec2::new(10.0, 20.0) + glyph.offset);
         }
+    }
+
+    #[test]
+    fn a_text_inside_a_group_keeps_its_glyphs_there() {
+        let mut s = Scene::new();
+        let group = s.add(crate::node::Group::new().at((100.0, 0.0)));
+        let word = s.add_text_to(&group, Text::new("ab"));
+        // Glyphs that a later edit adds join the group too.
+        s.play(word.text_to("abcd"), 1.0);
+        let tl = s.build();
+        assert_eq!(tl.nodes.len(), 5);
+        assert!(tl.nodes[1..].iter().all(|n| n.parent == Some(group.id())));
+        let end = tl.evaluate(1.0);
+        let first = Text::new("abcd").glyphs()[0].offset;
+        assert_eq!(end.nodes[1].world.translation, DVec2::new(100.0, 0.0) + first);
     }
 
     #[test]
