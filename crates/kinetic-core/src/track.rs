@@ -109,9 +109,24 @@ impl Track {
         // Keep the order stable: among equal start times, the newest wins.
         let at = self.segments.partition_point(|s| s.start <= start);
         self.segments.insert(at, segment);
-        // Every later change now starts from wherever the one before it has got to.
-        for i in at + 1..self.segments.len() {
-            let from = self.segments[i - 1].value_at(self.segments[i].start);
+        self.restart_from(at + 1);
+    }
+
+    /// Changes the value the track holds before its first change, which then starts from
+    /// it.
+    pub fn set_initial(&mut self, initial: Value) {
+        self.initial = initial;
+        self.restart_from(0);
+    }
+
+    /// Makes every change from index `first` on start from wherever the track has got to
+    /// when it begins.
+    fn restart_from(&mut self, first: usize) {
+        for i in first..self.segments.len() {
+            let from = match i.checked_sub(1) {
+                Some(before) => self.segments[before].value_at(self.segments[i].start),
+                None => self.initial.clone(),
+            };
             let to = std::mem::replace(&mut self.segments[i].to, Value::Scalar(0.0));
             (self.segments[i].from, self.segments[i].to) = matched(from, to);
         }
@@ -219,6 +234,16 @@ mod tests {
         t.push(1.0, 1.0, Value::Scalar(0.5), LINEAR);
         let starts: Vec<f64> = t.segments.iter().map(|s| s.start).collect();
         assert_eq!(starts, [1.0, 3.0]);
+    }
+
+    #[test]
+    fn a_new_initial_value_becomes_the_first_changes_start() {
+        let mut t = track();
+        t.push(1.0, 1.0, Value::Scalar(1.0), LINEAR);
+        t.set_initial(Value::Scalar(0.5));
+        assert_eq!(t.value_at(0.0), Value::Scalar(0.5));
+        assert_eq!(t.segments[0].from, Value::Scalar(0.5));
+        assert_eq!(t.value_at(1.5), Value::Scalar(0.75));
     }
 
     #[test]

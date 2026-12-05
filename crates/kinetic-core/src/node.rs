@@ -190,6 +190,15 @@ impl NodeDef {
             None => Value::Shape(self.shape.clone()),
         }
     }
+
+    /// Changes the starting value of any property, the shape included. A value of the
+    /// wrong kind for the property is ignored.
+    pub fn set(&mut self, property: PropertyId, value: Value) {
+        match (property, value) {
+            (PropertyId::Shape, Value::Shape(shape)) => self.shape = shape,
+            (property, value) => self.initial.set(property, value),
+        }
+    }
 }
 
 /// Something that can be added to a scene.
@@ -515,6 +524,18 @@ impl PathShape {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_node_def_sets_its_shape_and_its_props() {
+        let mut def = Circle::new(5.0).def();
+        def.set(PropertyId::Shape, Value::Shape(Shape::Rect { size: DVec2::ONE }));
+        def.set(PropertyId::Rotation, Value::Scalar(1.0));
+        // The wrong kind of value is ignored.
+        def.set(PropertyId::Opacity, Value::Vec2(DVec2::ZERO));
+        assert_eq!(def.get(PropertyId::Shape), Value::Shape(Shape::Rect { size: DVec2::ONE }));
+        assert_eq!(def.get(PropertyId::Rotation), Value::Scalar(1.0));
+        assert_eq!(def.get(PropertyId::Opacity), Value::Scalar(1.0));
+    }
 
     #[test]
     fn get_and_set_round_trip_every_property() {

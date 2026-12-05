@@ -256,6 +256,40 @@ impl Scene {
         self.cursor = cursor;
     }
 
+    /// Makes the changes in `action` the starting values of their nodes, in force from the
+    /// beginning of the timeline until the first change played to each property, wherever
+    /// the cursor is. Useful for putting a rig built from many nodes into its first pose
+    /// with the same actions that animate it later:
+    ///
+    /// ```
+    /// # use kinetic_core::{Group, Scene};
+    /// let mut s = Scene::new();
+    /// let arm = s.add(Group::new());
+    /// s.wait(2.0);
+    /// s.set(arm.rotate_to(0.5));
+    /// assert_eq!(s.build().evaluate(0.0).nodes[0].props.rotation, 0.5);
+    /// ```
+    pub fn set(&mut self, action: Action) {
+        for change in action.changes {
+            match change {
+                Change::Set { node, property, target } => {
+                    let Some(def) = self.nodes.get_mut(node.0 as usize) else { continue };
+                    def.set(property, target);
+                    let initial = def.get(property);
+                    let key = (node, property);
+                    if let Ok(i) = self.tracks.binary_search_by_key(&key, |t| (t.node, t.property))
+                    {
+                        self.tracks[i].set_initial(initial);
+                    }
+                }
+                Change::Text { text, edit } => {
+                    let glyph_changes = self.edit_text(text, edit);
+                    self.set(glyph_changes);
+                }
+            }
+        }
+    }
+
     /// Plays one change starting now, and moves the cursor to its end.
     pub fn play(&mut self, action: Action, timing: impl Into<Timing>) {
         let end = self.schedule(action, self.cursor, timing.into());
@@ -509,6 +543,46 @@ mod tests {
         // The branch's move starts where the main line left the dot, not where it began.
         assert_eq!(tl.evaluate(2.0).nodes[0].props.position, DVec2::new(0.0, 50.0));
         assert_eq!(tl.evaluate(2.5).nodes[0].props.position, DVec2::new(50.0, 25.0));
+    }
+
+    #[test]
+    fn set_changes_where_a_node_starts() {
+        let mut s = Scene::new();
+        let dot = s.add(Circle::new(10.0));
+        s.wait(1.0);
+        s.set(Action::all([
+            dot.move_to((5.0, 5.0)),
+            dot.fade_to(0.5),
+            dot.morph_to(Rect::new(4.0, 4.0)),
+        ]));
+        let tl = s.build();
+        assert_eq!(tl.duration, 1.0);
+        let start = tl.evaluate(0.0);
+        assert_eq!(start.nodes[0].props.position, DVec2::new(5.0, 5.0));
+        assert_eq!(start.nodes[0].props.opacity, 0.5);
+        assert_eq!(tl.nodes[0].shape, crate::shape::Shape::Rect { size: DVec2::splat(4.0) });
+    }
+
+    #[test]
+    fn set_after_a_play_moves_where_that_play_starts() {
+        let mut s = Scene::new();
+        let dot = s.add(Circle::new(10.0));
+        s.play(dot.move_to((100.0, 0.0)), (2.0, Ease::Linear));
+        s.set(dot.move_to((0.0, 100.0)));
+        let tl = s.build();
+        assert_eq!(tl.evaluate(0.0).nodes[0].props.position, DVec2::new(0.0, 100.0));
+        assert_eq!(tl.evaluate(1.0).nodes[0].props.position, DVec2::new(50.0, 50.0));
+        assert_eq!(tl.evaluate(2.0).nodes[0].props.position, DVec2::new(100.0, 0.0));
+    }
+
+    #[test]
+    fn set_ignores_nodes_from_another_scene() {
+        let mut other = Scene::new();
+        let stranger = other.add(Circle::new(1.0));
+        let _ = other.add(Circle::new(1.0));
+        let mut s = Scene::new();
+        s.set(stranger.move_to((1.0, 1.0)));
+        assert!(s.build().nodes.is_empty());
     }
 
     #[test]
