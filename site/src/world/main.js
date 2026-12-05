@@ -199,6 +199,9 @@ const SKY_LOW = [[0, "#3a3f66"], [1, "#e6a886"], [1.6, "#f0d8b8"], [3, "#dde8ee"
 const LIGHT = [[0, "#8a96cf"], [1, "#e6b6a0"], [1.7, "#fff2de"], [3, "#ffffff"], [4.5, "#ffe8bc"], [5.4, "#f4b48a"], [6.2, "#a67799"], [7, "#585d9a"]];
 const NIGHT = [[0, 1], [0.9, 1], [1.5, 0], [5.6, 0], [6.3, 1], [7, 1]];
 
+/** Frames in Kin's First Kite, the film the last chapter's render bar counts. */
+const FILM_FRAMES = 2491;
+
 const el = {
   skyTop: $("#sky-top"), skyLow: $("#sky-low"), far: $("#far-shape"), sun: $("#sun"), moon: $("#moon"),
   light: $(".light"), glow: $("#glow"), kin: $("#kin"), rick: $("#rick"), stage: $(".stage"),
@@ -365,7 +368,9 @@ function render(t, blink) {
   const done = span(t, 6.42, 6.9);
   el.render.style.opacity = smooth(span(t, 6.34, 6.46)).toFixed(3);
   el.renderFill.style.transform = `scaleX(${done.toFixed(3)})`;
-  el.renderPct.textContent = done >= 1 ? "film.mp4 written" : `frame ${Math.round(done * 420)} of 420`;
+  // The count is the real film's: Kin's First Kite is 2,491 frames.
+  el.renderPct.textContent =
+    done >= 1 ? "kin-film.mp4 written" : `frame ${Math.round(done * FILM_FRAMES).toLocaleString("en")} of 2,491`;
 
   // Timeline bar.
   const p = t / CHAPTERS;

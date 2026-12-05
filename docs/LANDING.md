@@ -35,7 +35,7 @@ Animation principles to honour: anticipation, squash and stretch on hops and lan
 | 6 | **Steps of Jama Masjid** | Golden hour to dusk | The lane opens onto the wide steps and the sky. Pigeons lift off in a flock; scrolling back lands every bird where it started. Kin notices the timeline bar, sits on a step and drags the playhead: the sun moves, shadows swing, the flock reverses. The visitor can drag too. | Every frame is a pure function of `t` | `timeline.evaluate(t)` |
 | 7 | **Dusk over the old city** | Blue hour, lamps on | The camera rises to see the domes and minarets in silhouette against the sky, kites and strings of lights over the rooftops. The view letterboxes into a film frame; a render bar fills; it becomes a finished clip. Kin waves. Call to action. | Export | `kinetic render scene -o film.mp4` |
 
-After the journey: a plain, fast section with the install command, a quickstart snippet, the feature list and links. Footer.
+After the journey: the film, Kin's First Kite, rendered by the engine from `scenes/kin-film` (`site/scripts/film.mjs` makes the web copy and poster; the video loads only when played). Then a plain, fast section with the install command, a quickstart snippet, the feature list and links. Footer.
 
 Later (portfolio phase): chapters 2 to 5 gain named shopfronts. Each is a stop with a title painted on its signboard; entering one opens a project view. The route, camera system and timeline bar do not change.
 
