@@ -580,6 +580,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "effects"
+version = "0.0.0"
+dependencies = [
+ "kinetic-core",
+]
+
+[[package]]
 name = "egui"
 version = "0.37.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
