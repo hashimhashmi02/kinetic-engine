@@ -1,0 +1,18 @@
+[package]
+name = "kin"
+description = "Kin, the paper cut-out puppet, moving through the poses and faces of the design sheet."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# cdylib for hot reload in the editor; rlib so tests and the kinetic binary can link it.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+kinetic-core = { path = "../../crates/kinetic-core" }
+kin-rig = { path = "../kin-rig" }

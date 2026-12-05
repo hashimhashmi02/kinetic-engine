@@ -15,6 +15,9 @@ kinetic-export    offscreen frames to ffmpeg or PNG      (core, render)
 kinetic-reload    cargo builds, scene library loading, file watching   (core)
 kinetic-editor    winit + egui editor                    (render, reload, export)
 kinetic-cli       preview / render / new / doctor        (editor, export, reload)
+
+scenes/kin-rig    Kin the puppet: a plain library          (core)
+scenes/*          scene crates: cdylib + rlib              (core, kin-rig)
 ```
 
 Arrows point from dependent to dependency. No reverse edges.
@@ -189,6 +192,7 @@ Built in M3. A scene is a crate whose library is a `cdylib` (plus `rlib`, so its
 
 Record choices here as they are made, newest first, one line each with the reason.
 
+- Code shared by scenes (Kin's rig) lives in plain library crates under `scenes/` that depend on core only and do not call `kinetic_scene!`: two scene crates export the same C entry points and cannot be linked together, and the editor loads only scene crates.
 - `Scene::branch` overlaps lines of action by resetting the cursor rather than adding a second timeline type, so scene code stays one list of plays; a track repairs the start value of later changes when an earlier one is added after them, so the order scene code is written in never makes a property jump.
 - Effects apply to a node and its subtree through offscreen layers, not as one frame-wide post stack: a glow on a title or a blur on a background is what scenes need; the camera's effects give the frame-wide case.
 - Glow adds a blurred copy of the layer with no brightness threshold, since a node chooses to glow; a threshold would only matter for frame-wide bloom.

@@ -1410,6 +1410,7 @@ dependencies = [
  "ab_glyph_rasterizer",
  "bytemuck",
  "image",
+ "kin-rig",
  "kinetic-core",
  "kinetic-vector",
  "png",
