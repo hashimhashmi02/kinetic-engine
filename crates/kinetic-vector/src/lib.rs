@@ -1,5 +1,7 @@
 //! Bezier paths, tessellation and shape morphing.
 
+#![warn(missing_docs)]
+
 pub mod convert;
 pub mod mesh;
 pub mod node;
