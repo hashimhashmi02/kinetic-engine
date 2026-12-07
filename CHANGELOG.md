@@ -29,7 +29,7 @@ cargo run -p kinetic-cli -- render scenes/kin-film
 
 - A wgpu renderer with 4x MSAA, linear-light blending and premultiplied alpha.
 - A post stack with Gaussian blur, glow and motion blur by sub-frame accumulation.
-- `kinetic render` to H.264 through ffmpeg or to a PNG sequence, with `--fps`, `--size`, `--crf` and `--range`, a progress bar and an ETA. Frames are taken at `frame / fps`, never accumulated, and two renders on the same machine are byte-identical.
+- `kinetic render` to H.264 through ffmpeg or to a PNG sequence, with `--fps`, `--size`, `--crf` and `--range`, a progress bar and an ETA. With no output named it writes `out/<scene>.mp4`. Frames are taken at `frame / fps`, never accumulated, and two renders on the same machine are byte-identical.
 - Golden image tests on a software adapter; goldens change only through `cargo xtask bless`.
 
 ### The editor

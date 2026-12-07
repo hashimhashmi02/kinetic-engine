@@ -11,10 +11,11 @@ use kinetic_export::{
 use kinetic_reload::{load, SceneCrate};
 
 pub const USAGE: &str =
-    "usage: kinetic render <scene-dir> (-o <file.mp4> | --frames <dir>) [options]
+    "usage: kinetic render <scene-dir> [-o <file.mp4> | --frames <dir>] [options]
 
 options:
   -o, --output <file>   video file to write; the extension picks the container
+                        (default: out/<scene-dir name>.mp4)
   --frames <dir>        write frame_00000.png, frame_00001.png, ... instead; needs no ffmpeg
   --fps <rate>          frames per second (default 60)
   --size <W>x<H>        image size in pixels (default: the scene's size)
@@ -64,14 +65,15 @@ pub fn parse(args: &[&str]) -> Result<RenderArgs, String> {
     )?;
     let output = match (video, frames) {
         (Some(_), Some(_)) => return Err("choose one output: -o for a video or --frames".into()),
-        (None, None) => {
-            return Err("render needs an output: -o out/hello.mp4 or --frames out/hello".into())
-        }
         (None, Some(_)) if crf.is_some() => {
             return Err("--crf sets video quality; PNG frames are lossless".into())
         }
         (None, Some(dir)) => Target::Frames(dir),
-        (Some(path), None) => {
+        (video, None) => {
+            let path = match video {
+                Some(path) => path,
+                None => default_video(&scene)?,
+            };
             if path.extension().is_none() {
                 return Err(format!(
                     "{} has no extension; add one such as .mp4 so ffmpeg knows the format",
@@ -86,6 +88,17 @@ pub fn parse(args: &[&str]) -> Result<RenderArgs, String> {
         }
     };
     Ok(RenderArgs { scene, output, fps, size, range })
+}
+
+/// Where a video goes when no output is named: `out/<scene folder>.mp4` under the current
+/// directory, so `kinetic render scenes/kin-film` writes `out/kin-film.mp4`.
+fn default_video(scene: &Path) -> Result<PathBuf, String> {
+    let name = scene.file_name().ok_or_else(|| {
+        format!("name an output for {}: -o out/scene.mp4 or --frames out/scene", scene.display())
+    })?;
+    let mut file = name.to_os_string();
+    file.push(".mp4");
+    Ok(Path::new("out").join(file))
 }
 
 fn parse_number<T: std::str::FromStr>(flag: &str, text: &str) -> Result<T, String> {
@@ -255,6 +268,16 @@ mod tests {
     }
 
     #[test]
+    fn with_no_output_the_video_is_named_after_the_scene() {
+        let args = ok("scenes/kin-film");
+        let path = Path::new("out").join("kin-film.mp4");
+        assert_eq!(args.output, Target::Video { path, crf: 16 });
+        let trailing = ok("scenes/v1.2/ --crf 20");
+        let path = Path::new("out").join("v1.2.mp4");
+        assert_eq!(trailing.output, Target::Video { path, crf: 20 });
+    }
+
+    #[test]
     fn frames_go_to_a_folder() {
         let args = ok("scenes/hello --frames out/hello --size 333x201");
         assert_eq!(args.output, Target::Frames("out/hello".into()));
@@ -270,7 +293,7 @@ mod tests {
     #[test]
     fn mistakes_are_named() {
         assert!(err("-o a.mp4").contains("scene directory"));
-        assert!(err("scenes/hello").contains("-o"));
+        assert!(err("..").contains("-o out/scene.mp4"));
         assert!(err("s -o a.mp4 --frames f").contains("choose one"));
         assert!(err("s --frames f --crf 10").contains("lossless"));
         assert!(err("s -o out").contains("extension"));
