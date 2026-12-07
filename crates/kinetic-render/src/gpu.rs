@@ -26,7 +26,9 @@ impl AdapterChoice {
 /// A device and its queue, plus a description of the adapter behind them.
 #[derive(Debug)]
 pub struct Gpu {
+    /// The device that owns every buffer, texture and pipeline.
     pub device: wgpu::Device,
+    /// Where command buffers and uploads are submitted.
     pub queue: wgpu::Queue,
     /// The adapter the device came from; needed to configure a window surface.
     pub adapter: wgpu::Adapter,

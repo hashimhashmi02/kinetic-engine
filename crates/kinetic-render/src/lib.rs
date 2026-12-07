@@ -4,6 +4,8 @@
 //! pixels. It knows nothing about time: evaluating a timeline into a frame happens above
 //! this crate.
 
+#![warn(missing_docs)]
+
 mod cache;
 mod gpu;
 mod headless;
@@ -39,10 +41,22 @@ pub enum Paint {
     /// A picture filling a `size` rectangle centred on the node's origin, multiplied by the
     /// item's colour (white at the node's opacity). `inverse` takes offsets from `offset`
     /// back into the node's own space, undoing its scale, rotation and shear.
-    Image { data: Arc<ImageData>, size: DVec2, inverse: DMat2 },
+    Image {
+        /// The decoded picture.
+        data: Arc<ImageData>,
+        /// The rectangle it fills, in the node's own space.
+        size: DVec2,
+        /// Takes offsets from the item's `offset` back into the node's own space.
+        inverse: DMat2,
+    },
     /// A gradient laid out in the node's own space, multiplied by the item's colour;
     /// `inverse` as for an image.
-    Gradient { gradient: Box<Gradient>, inverse: DMat2 },
+    Gradient {
+        /// The gradient, boxed to keep `Paint` small.
+        gradient: Box<Gradient>,
+        /// Takes offsets from the item's `offset` back into the node's own space.
+        inverse: DMat2,
+    },
 }
 
 /// One filled shape in a frame.
