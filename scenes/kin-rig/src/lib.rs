@@ -9,6 +9,8 @@
 //!
 //! This is a plain library, not a scene: scenes that show Kin depend on it.
 
+#![warn(missing_docs)]
+
 pub mod palette;
 pub mod paper;
 pub mod pose;

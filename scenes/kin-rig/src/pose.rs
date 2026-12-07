@@ -10,14 +10,18 @@ use kinetic_core::DVec2;
 /// The head: a tilt in degrees, and how far it has turned toward Kin's front, 0 to 1.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Head {
+    /// Tilt in degrees, clockwise on screen.
     pub rot: f64,
+    /// How far the head has turned toward Kin's front, 0 to 1.
     pub turn: f64,
 }
 
 /// An arm: shoulder angle, and elbow angle relative to the upper arm.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Arm {
+    /// Shoulder angle in degrees, from straight down.
     pub sh: f64,
+    /// Elbow angle in degrees, relative to the upper arm.
     pub el: f64,
 }
 
@@ -25,8 +29,11 @@ pub struct Arm {
 /// shin, 0 (flat on the ground) to 1 (pointing along it).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Leg {
+    /// Hip angle in degrees, from straight down.
     pub hip: f64,
+    /// Knee angle in degrees, relative to the thigh.
     pub knee: f64,
+    /// How far the foot follows the shin, 0 (flat) to 1 (pointing along it).
     pub foot: f64,
 }
 
@@ -53,12 +60,19 @@ pub enum Eye {
 /// Kin's mouth.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mouth {
+    /// A closed smile.
     Smile,
+    /// A wide open grin.
     Open,
+    /// A round O of surprise.
     O,
+    /// A lopsided smile.
     Smirk,
+    /// A straight line.
     Flat,
+    /// A turned-down pout.
     Pout,
+    /// A small closed mouth.
     Small,
 }
 
@@ -72,27 +86,44 @@ impl Mouth {
 /// blush and sweat from 0 to 1, and where the eyes look if not where the head points.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Face {
+    /// The left eye.
     pub eye_l: Eye,
+    /// The right eye.
     pub eye_r: Eye,
+    /// The left brow: how far it rises (up is negative), and its tilt in degrees.
     pub brow_l: [f64; 2],
+    /// The right brow: how far it rises (up is negative), and its tilt in degrees.
     pub brow_r: [f64; 2],
+    /// The mouth.
     pub mouth: Mouth,
+    /// Blush on the cheeks, 0 to 1.
     pub blush: f64,
+    /// A bead of sweat, 0 to 1.
     pub sweat: f64,
+    /// Where the eyes look, as an offset; `None` looks where the head points.
     pub look: Option<DVec2>,
 }
 
 /// Kin's named expressions, from the design sheet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Expr {
+    /// A closed smile with a blush.
     Grin,
+    /// An open grin, brows up.
     Open,
+    /// Eyes shut in happy arcs, mouth open.
     Joy,
+    /// One brow up, one eye narrowed, a lopsided smile.
     Smirk,
+    /// Wide eyes and an O.
     Wow,
+    /// Brows down and in, mouth flat: determined.
     Set,
+    /// Eyes shut, a bead of sweat, a small mouth.
     Oops,
+    /// Brows sloped, eyes down, a pout.
     Sulk,
+    /// One eye wide and one brow raised.
     Curious,
 }
 
@@ -158,10 +189,15 @@ pub struct Pose {
     pub scarf: f64,
     /// Eyelids, 0 open to 1 shut.
     pub blink: f64,
+    /// The head.
     pub head: Head,
+    /// The left arm.
     pub arm_l: Arm,
+    /// The right arm.
     pub arm_r: Arm,
+    /// The left leg.
     pub leg_l: Leg,
+    /// The right leg.
     pub leg_r: Leg,
     /// Whether the kite is on Kin's back.
     pub kite_on_back: bool,
@@ -169,6 +205,7 @@ pub struct Pose {
     pub kite_rot: f64,
     /// Legs drawn over the kurta, for crouches with the knees out.
     pub legs_front: bool,
+    /// The face.
     pub expr: Expr,
 }
 

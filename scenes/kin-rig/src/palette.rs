@@ -7,21 +7,37 @@ use kinetic_core::LinearRgba;
 /// Every colour Kin is cut from.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Colors {
+    /// The kite's red, Kin's one accent.
     pub accent: LinearRgba,
+    /// The red in shadow.
     pub accent_deep: LinearRgba,
+    /// Off-white for small details: buttons, eye highlights and teeth.
     pub bone: LinearRgba,
+    /// The off-white in shadow.
     pub bone_shade: LinearRgba,
+    /// Ink blue: the trousers and shoes.
     pub indigo: LinearRgba,
+    /// Skin.
     pub skin: LinearRgba,
+    /// Skin in shadow.
     pub skin_shade: LinearRgba,
+    /// Hair, eyes and brows.
     pub hair: LinearRgba,
+    /// The lighter tufts of hair.
     pub hair_light: LinearRgba,
+    /// The mouth: its line, and inside when open.
     pub mouth: LinearRgba,
+    /// The kite string.
     pub thread: LinearRgba,
+    /// The kurta.
     pub kurta: LinearRgba,
+    /// The kurta in shadow.
     pub kurta_shade: LinearRgba,
+    /// The scarf's white.
     pub scarf: LinearRgba,
+    /// The scarf's grey stripes.
     pub scarf_grey: LinearRgba,
+    /// A bead of sweat.
     pub sweat: LinearRgba,
     /// The colour every sheet's shadow is cast in.
     pub shadow: LinearRgba,
@@ -63,10 +79,15 @@ impl Default for Colors {
 /// skyline, the near roofs and the ground in front.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tone {
+    /// The sky behind everything.
     pub sky: LinearRgba,
+    /// The sun or the moon.
     pub disc: LinearRgba,
+    /// The far skyline.
     pub far: LinearRgba,
+    /// The near roofs.
     pub near: LinearRgba,
+    /// The ground in front.
     pub ground: LinearRgba,
 }
 
