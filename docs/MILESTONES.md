@@ -143,4 +143,4 @@ See `LANDING.md`: a scroll-driven paper cut-out journey through Old Delhi with K
 - [x] README with GIFs, quickstart, API tour
 - [x] Examples gallery
 - [x] API docs pass (`cargo doc` clean, examples compile)
-- [ ] Release notes, `v1.0.0` tag and GitHub release
+- [x] Release notes, `v1.0.0` tag and GitHub release
