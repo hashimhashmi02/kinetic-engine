@@ -143,15 +143,8 @@ impl Encoder {
                 )),
             })?;
         // Read the log as it comes, so a chatty ffmpeg never blocks on a full pipe.
-        let log = child.stderr.take().map(|mut stderr| {
-            std::thread::spawn(move || {
-                let mut log = String::new();
-                let mut bytes = Vec::new();
-                if stderr.read_to_end(&mut bytes).is_ok() {
-                    log = String::from_utf8_lossy(&bytes).into_owned();
-                }
-                log
-            })
+        let log = child.stderr.take().map(|stderr| {
+            std::thread::spawn(move || String::from_utf8_lossy(&drain(stderr)).into_owned())
         });
         Ok(Self {
             stdin: child.stdin.take(),
@@ -224,6 +217,28 @@ impl Drop for Encoder {
     }
 }
 
+/// Reads a pipe until it closes or fails, keeping what arrived.
+///
+/// This is a loop over `read` rather than `read_to_end` on purpose. On Windows, std
+/// implements `read_to_end` for a child's pipe as a synchronous read on a handle opened for
+/// asynchronous I/O; when the read has to wait, as it does for an ffmpeg that stays quiet
+/// for the whole encode, that can abort the process with "operation failed to complete
+/// synchronously". `read` takes the asynchronous path and waits safely.
+fn drain(mut pipe: impl Read) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let mut chunk = [0u8; 4096];
+    loop {
+        match pipe.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => bytes.extend_from_slice(&chunk[..n]),
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            // The log is only used to explain a failure, so a broken pipe ends it.
+            Err(_) => break,
+        }
+    }
+    bytes
+}
+
 fn failure_message(what: &str, log: &str) -> String {
     let log = log.trim();
     if log.is_empty() {
@@ -236,6 +251,35 @@ fn failure_message(what: &str, log: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drain_reads_until_the_pipe_closes_and_keeps_what_came_before_an_error() {
+        let long: Vec<u8> = (0..10_000).map(|i| (i % 251) as u8).collect();
+        assert_eq!(drain(&long[..]), long);
+        assert!(drain(std::io::empty()).is_empty());
+
+        /// Gives `left` bytes, is interrupted once, then fails.
+        struct Flaky {
+            left: usize,
+            interrupted: bool,
+        }
+        impl Read for Flaky {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                if !self.interrupted {
+                    self.interrupted = true;
+                    return Err(std::io::ErrorKind::Interrupted.into());
+                }
+                if self.left == 0 {
+                    return Err(std::io::ErrorKind::BrokenPipe.into());
+                }
+                let n = self.left.min(buf.len()).min(3);
+                buf[..n].fill(b'x');
+                self.left -= n;
+                Ok(n)
+            }
+        }
+        assert_eq!(drain(Flaky { left: 7, interrupted: false }), b"xxxxxxx");
+    }
 
     #[test]
     fn odd_sizes_are_refused_with_a_suggestion() {
