@@ -240,7 +240,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Render tests compare against golden images on a software adapter. Goldens change only through `cargo xtask bless`.
+Render tests compare against golden images on a software adapter. Goldens change only through `cargo xtask bless`. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
