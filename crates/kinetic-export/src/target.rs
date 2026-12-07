@@ -8,7 +8,12 @@ use crate::{ffmpeg_program, Encoder, ExportError, FrameTime, PngSequence, VideoS
 #[derive(Debug, Clone, PartialEq)]
 pub enum Target {
     /// One video file, encoded by ffmpeg at this x264 quality.
-    Video { path: PathBuf, crf: u8 },
+    Video {
+        /// The file to write.
+        path: PathBuf,
+        /// x264's constant rate factor, 0 to 51: lower is sharper and bigger.
+        crf: u8,
+    },
     /// A folder of numbered PNG files.
     Frames(PathBuf),
 }
@@ -25,7 +30,9 @@ impl Target {
 /// An open [`Target`] taking frames: a running encoder, or a PNG sequence.
 #[derive(Debug)]
 pub enum Writer {
+    /// Frames piped to ffmpeg.
     Video(Encoder),
+    /// Frames saved as PNG files.
     Frames(PngSequence),
 }
 

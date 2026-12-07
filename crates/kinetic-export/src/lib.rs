@@ -3,6 +3,8 @@
 //! An export walks a timeline at a fixed frame rate ([`Frames`]); every frame's time comes
 //! from its index, so a render is a pure function of the timeline and the settings.
 
+#![warn(missing_docs)]
+
 mod export;
 mod ffmpeg;
 mod frames;
