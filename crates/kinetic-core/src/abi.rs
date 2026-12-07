@@ -109,9 +109,16 @@ pub fn run_scene(scene: fn(&mut Scene), out: &mut SceneBytes) -> u32 {
 ///
 /// Put this at the root of a scene crate built as a `cdylib`:
 ///
-/// ```ignore
-/// fn scene(s: &mut kinetic_core::Scene) { /* ... */ }
+/// ```
+/// use kinetic_core::{Circle, Scene};
+///
+/// fn scene(s: &mut Scene) {
+///     let dot = s.add(Circle::new(40.0));
+///     s.play(dot.scale_to(2.0), 0.5);
+/// }
+///
 /// kinetic_core::kinetic_scene!(scene);
+/// # fn main() {}
 /// ```
 ///
 /// It exports three C functions: `kinetic_scene_abi_version`, `kinetic_scene_build` and
