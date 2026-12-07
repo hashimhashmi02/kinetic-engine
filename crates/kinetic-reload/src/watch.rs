@@ -22,7 +22,12 @@ pub enum ReloadEvent {
     /// A build has started.
     Building,
     /// A new timeline is ready. `took` covers the build and the load.
-    Loaded { timeline: Box<Timeline>, took: Duration },
+    Loaded {
+        /// The scene's compiled timeline.
+        timeline: Box<Timeline>,
+        /// How long the build and the load took together.
+        took: Duration,
+    },
     /// The build or load failed. The text is ready to show to the person editing.
     Failed(String),
 }

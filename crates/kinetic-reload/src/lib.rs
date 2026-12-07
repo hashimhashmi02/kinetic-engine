@@ -1,5 +1,7 @@
 //! Builds scene crates, loads them as libraries and reloads them when they change.
 
+#![warn(missing_docs)]
+
 mod build;
 mod load;
 mod watch;

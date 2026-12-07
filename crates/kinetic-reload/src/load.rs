@@ -17,7 +17,12 @@ pub enum LoadError {
     /// The library lacks the scene entry points; it was not built with `kinetic_scene!`.
     NotAScene(String),
     /// The library was built against a different scene ABI.
-    Abi { found: u32, expected: u32 },
+    Abi {
+        /// The ABI version the library reports.
+        found: u32,
+        /// The ABI version this build expects.
+        expected: u32,
+    },
     /// The scene function panicked. Holds the panic message.
     Panicked(String),
     /// The scene's timeline could not be encoded or decoded.
