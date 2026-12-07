@@ -20,7 +20,7 @@ Then, only if the change touches these areas:
 | `kinetic-render`, shaders, tessellation | Golden tests ran (not skipped for lack of an adapter). If pixels changed on purpose: `cargo xtask bless`, look at the new images, say why in the commit |
 | `kinetic-export` (from M6) | `cargo test -p kinetic-export determinism` |
 | `site/` (from M9) | `pnpm --dir site build` |
-| Public API | `cargo doc --workspace --no-deps` has no warnings |
+| Public API | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps` passes (CI runs it too). Library crates warn on `missing_docs`, so clippy already catches an undocumented item |
 
 ## Reporting
 
