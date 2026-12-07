@@ -13,10 +13,15 @@ use serde::{Deserialize, Serialize};
 /// The window's place on screen, in physical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WindowPlace {
+    /// The left edge.
     pub x: i32,
+    /// The top edge.
     pub y: i32,
+    /// The inner width.
     pub width: u32,
+    /// The inner height.
     pub height: u32,
+    /// Whether the window was maximized; the size above is where it restores to.
     pub maximized: bool,
 }
 
@@ -24,10 +29,13 @@ pub struct WindowPlace {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Settings {
+    /// Where the window was; `None` lets the system place it.
     pub window: Option<WindowPlace>,
-    /// Inspector width and timeline height, in points.
+    /// The inspector panel's width, in points.
     pub inspector_width: Option<f32>,
+    /// The timeline panel's height, in points.
     pub timeline_height: Option<f32>,
+    /// Whether the title-safe and action-safe guides were drawn.
     pub guides: bool,
     /// The scene crate opened last, as an absolute path.
     pub last_scene: Option<PathBuf>,

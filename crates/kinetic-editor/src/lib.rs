@@ -1,5 +1,7 @@
 //! The editor: a viewport on the scene, its timeline and an inspector.
 
+#![warn(missing_docs)]
+
 mod app;
 mod camera;
 mod editor;
