@@ -192,6 +192,7 @@ Built in M3. A scene is a crate whose library is a `cdylib` (plus `rlib`, so its
 
 Record choices here as they are made, newest first, one line each with the reason.
 
+- A scene made by `kinetic new` outside a checkout depends on `kinetic-core` from GitHub at the tag of the binary's own version (`v1.0.0`), not the default branch: a released binary then always builds scenes against the timeline format and library ABI it reads, however far `main` has moved.
 - Motion that depends on other motion (a kite string tied to a moving hand) is sampled from a probe build of the scene at a fixed rate and added back as linear tracks, rather than adding expressions or constraints to the timeline: tracks stay plain data, and the probe is just another pure evaluation.
 - Code shared by scenes (Kin's rig) lives in plain library crates under `scenes/` that depend on core only and do not call `kinetic_scene!`: two scene crates export the same C entry points and cannot be linked together, and the editor loads only scene crates.
 - `Scene::branch` overlaps lines of action by resetting the cursor rather than adding a second timeline type, so scene code stays one list of plays; a track repairs the start value of later changes when an earlier one is added after them, so the order scene code is written in never makes a property jump.

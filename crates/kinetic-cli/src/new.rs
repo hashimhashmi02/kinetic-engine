@@ -31,7 +31,8 @@ impl std::error::Error for NewError {}
 enum Core {
     /// A relative path into a checkout of this repository.
     Path(String),
-    /// The repository on GitHub.
+    /// The repository on GitHub, at the tag of this binary's own version, so the scene is
+    /// built against the same timeline format and library ABI the binary reads.
     Git,
 }
 
@@ -83,7 +84,9 @@ pub fn create(dir: &Path) -> Result<PathBuf, NewError> {
 fn manifest(name: &str, core: &Core, member: bool) -> String {
     let dependency = match core {
         Core::Path(path) => format!("kinetic-core = {{ path = \"{path}\" }}"),
-        Core::Git => format!("kinetic-core = {{ git = \"{REPOSITORY}\" }}"),
+        Core::Git => {
+            format!("kinetic-core = {{ git = \"{REPOSITORY}\", tag = \"{}\" }}", release_tag())
+        }
     };
     let mut text = format!(
         "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\npublish = false\n\n\
@@ -98,6 +101,11 @@ fn manifest(name: &str, core: &Core, member: bool) -> String {
         );
     }
     text
+}
+
+/// The release tag of this build of Kinetic, such as `v1.0.0`.
+fn release_tag() -> String {
+    format!("v{}", env!("CARGO_PKG_VERSION"))
 }
 
 /// A valid package name from a folder name: lowercase, letters, digits, `-` and `_`.
@@ -184,11 +192,12 @@ mod tests {
     }
 
     #[test]
-    fn outside_the_repository_it_uses_git_and_stands_alone() {
+    fn outside_the_repository_it_uses_this_release_from_git_and_stands_alone() {
         let dir = scratch("outside").join("kite");
         let made = create(&dir).expect("create");
         let manifest = std::fs::read_to_string(made.join("Cargo.toml")).expect("manifest");
-        assert!(manifest.contains(REPOSITORY), "{manifest}");
+        let core = format!("git = \"{REPOSITORY}\", tag = \"v{}\"", env!("CARGO_PKG_VERSION"));
+        assert!(manifest.contains(&core), "{manifest}");
         assert!(manifest.contains("[workspace]"));
         assert!(manifest.contains("crate-type = [\"cdylib\", \"rlib\"]"));
         let source = std::fs::read_to_string(made.join("src/lib.rs")).expect("lib.rs");
