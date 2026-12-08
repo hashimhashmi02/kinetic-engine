@@ -45,6 +45,19 @@ pub fn scene(s: &mut Scene) {
 kinetic_core::kinetic_scene!(scene);
 ```
 
+### Without a clone
+
+Each [release](https://github.com/hashimhashmi02/kinetic-engine/releases/latest) has a `kinetic` binary for Windows, Linux and macOS (Apple silicon and Intel). Unpack it somewhere on your `PATH`. You still need stable Rust, because a scene is a Rust crate that `kinetic` builds as you edit it.
+
+```bash
+kinetic doctor
+kinetic new my-scene      # a scene crate that gets kinetic-core from GitHub
+kinetic preview my-scene
+kinetic render my-scene   # writes out/my-scene.mp4
+```
+
+The binaries are not signed, so Windows may warn before the first run. If macOS refuses to open one, run `xattr -d com.apple.quarantine kinetic` once.
+
 ## Why
 
 - **Scrubbable by construction.** Scene code compiles to a timeline up front, so any frame is a pure function of time. Scrubbing, hot reload, export and the golden tests all ask the same question: what is on screen at `t`?
