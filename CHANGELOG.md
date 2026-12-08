@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `kinetic new` outside a checkout pins `kinetic-core` to the tag of the binary's own version, so scenes made with a released binary always match the timeline format and library ABI it reads. In 1.0.0 it followed the default branch.
+
 ## 1.0.0
 
 The first release. Kinetic is a native motion engine: you write a scene in Rust, it compiles to a timeline, and every frame is a pure function of time. The editor reloads the scene as you save, the timeline scrubs in both directions, and `kinetic render` writes the same frames to MP4 or PNG.
