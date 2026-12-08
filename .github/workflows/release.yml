@@ -1,0 +1,118 @@
+name: Release
+
+# Builds the kinetic binary for each platform and attaches it to the GitHub release of a
+# tag. Runs when a v* tag is pushed, or by hand for a tag that already exists.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build and attach binaries to, such as v1.0.0"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, exe: .exe }
+          # The oldest supported Ubuntu runner, so the binary needs only an older glibc.
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, exe: "" }
+          - { os: macos-latest, target: aarch64-apple-darwin, exe: "" }
+          # Intel Macs, cross-compiled on the Apple silicon runner.
+          - { os: macos-latest, target: x86_64-apple-darwin, exe: "" }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Check the tag matches the version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::$TAG does not match the workspace version $version"
+            exit 1
+          fi
+      - name: Build
+        run: cargo build --release --locked -p kinetic-cli --target ${{ matrix.target }}
+      - name: Package
+        run: |
+          name="kinetic-$TAG-${{ matrix.target }}"
+          mkdir -p "dist/$name"
+          cp "target/${{ matrix.target }}/release/kinetic${{ matrix.exe }}" "dist/$name/"
+          cp README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "dist/$name/"
+          # The bundled font is compiled into the binary, so its licence travels with it.
+          cp crates/kinetic-core/fonts/OFL.txt "dist/$name/OFL-Poppins.txt"
+          cd dist
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            archive="$name.zip"
+            7z a -tzip "$archive" "$name" > /dev/null
+          else
+            archive="$name.tar.gz"
+            tar -czf "$archive" "$name"
+          fi
+          if command -v sha256sum > /dev/null; then
+            sha256sum "$archive" > "$archive.sha256"
+          else
+            shasum -a 256 "$archive" > "$archive.sha256"
+          fi
+          cat "$archive.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kinetic-${{ matrix.target }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
+
+  publish:
+    name: Attach to the release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            # The notes are the tag's section of CHANGELOG.md.
+            awk -v head="## ${TAG#v}" '$0 == head { on = 1; next } /^## / { on = 0 } on' \
+              CHANGELOG.md > notes.md
+            if [ ! -s notes.md ]; then
+              echo "::error::CHANGELOG.md has no section for ${TAG#v}"
+              exit 1
+            fi
+            gh release create "$TAG" dist/* --verify-tag --title "Kinetic ${TAG#v}" \
+              --notes-file notes.md
+          fi
