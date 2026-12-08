@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.1
 
+- Releases now come with a prebuilt `kinetic` binary for Windows (x86_64), Linux (x86_64) and macOS (Apple silicon and Intel), each with a SHA-256 sum. Scenes are still Rust crates, so you need stable Rust to build them; see "Without a clone" in the README.
 - `kinetic new` outside a checkout pins `kinetic-core` to the tag of the binary's own version, so scenes made with a released binary always match the timeline format and library ABI it reads. In 1.0.0 it followed the default branch.
 
 ## 1.0.0

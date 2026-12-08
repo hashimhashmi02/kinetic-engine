@@ -11,6 +11,6 @@ authors.workspace = true
 workspace = true
 
 [dependencies]
-kinetic-core = { version = "1.0.0", path = "../kinetic-core" }
+kinetic-core = { version = "1.0.1", path = "../kinetic-core" }
 kurbo = "0.13.1"
 lyon_tessellation = "1.0.23"
