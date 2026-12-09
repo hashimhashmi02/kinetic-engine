@@ -1,0 +1,87 @@
+{
+ "_doc": "Two places, one roof: dusk air with birds over a distant city (0-30.5 s), a wind bed while the camera is up with the kites (13-27.5 s), and crickets over the far city once night falls (27.5 s to the end). Windows chosen from the per-second level scan: no event more than 4 dB over its second.",
+ "ambience": [
+  {
+   "name": "am.dusk_air",
+   "file": "audio/assets/ambience/fs-318316_pushkar-pigeons.ogg",
+   "src_start": 20,
+   "src_end": 52,
+   "at": 0,
+   "until": 30.5,
+   "fade_in": 1.2,
+   "fade_out": 3,
+   "gain_db": 4,
+   "eq": {
+    "hp": 150
+   },
+   "width": 0.9,
+   "qa_ok": "the master clicks at 1.60 and 15.80 s are the music’s own percussion (see the music segment), heard over this bed"
+  },
+  {
+   "name": "am.city_below",
+   "file": "audio/assets/ambience/fs-465693_old-delhi-street.ogg",
+   "src_start": 10,
+   "src_end": 39.5,
+   "at": 0,
+   "until": 30.5,
+   "fade_in": 1.2,
+   "fade_out": 3,
+   "gain_db": -8,
+   "eq": {
+    "hp": 120,
+    "lp": 2200
+   },
+   "width": 0.6
+  },
+  {
+   "name": "am.sky_wind",
+   "file": "audio/assets/kite/fs-563288_kite-wind-atmo.ogg",
+   "src_start": 120,
+   "src_end": 135,
+   "at": 13,
+   "until": 27.5,
+   "fade_in": 1.5,
+   "fade_out": 2,
+   "gain_db": 0,
+   "eq": {
+    "hp": 90
+   },
+   "width": 1,
+   "auto": [
+    [
+     20,
+     0
+    ],
+    [
+     20.5,
+     -5
+    ],
+    [
+     23.4,
+     -5
+    ],
+    [
+     24.4,
+     0
+    ]
+   ],
+   "_auto": "dips 5 dB under the tugs so the line reads over the wind",
+   "qa_ok": "the master clicks at 1.60 and 15.80 s are the music’s own percussion (see the music segment), heard over this bed"
+  },
+  {
+   "name": "am.night",
+   "file": "audio/assets/ambience/fs-451946_crickets-distant-city.ogg",
+   "src_start": 45,
+   "src_end": 70,
+   "at": 27.5,
+   "until": 41.5,
+   "fade_in": 3.6,
+   "fade_out": 1.6,
+   "gain_db": 8,
+   "eq": {
+    "hp": 200
+   },
+   "width": 0.9
+  }
+ ]
+}

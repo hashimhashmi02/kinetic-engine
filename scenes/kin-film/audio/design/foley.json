@@ -1,0 +1,148 @@
+{
+ "_doc": "Kin's feet: one recording of a run on concrete with a jump and a landing, so the steps, the push-off, the landing and the hops are all the same feet on the same roof. The skid is a shoe sliding on pavement.",
+ "slices": {
+  "fo.run": {
+   "file": "audio/assets/foley/fs-831814_run-jump-land.ogg",
+   "start": 0,
+   "end": 10.7,
+   "pre": 0.004,
+   "len": 0.2,
+   "min_gap": 0.2,
+   "gate_db": -14,
+   "mono": true,
+   "norm_peak_db": -6,
+   "eq": {
+    "hp": 80,
+    "lp": 9000
+   },
+   "fade_out": 0.03,
+   "pick": [
+    4,
+    10,
+    1,
+    5,
+    14,
+    6,
+    15,
+    11
+   ]
+  }
+ },
+ "samples": {
+  "fo.jump": {
+   "file": "audio/assets/foley/fs-831814_run-jump-land.ogg",
+   "start": 11.6,
+   "end": 11.9,
+   "mono": true,
+   "norm_peak_db": -6,
+   "eq": {
+    "hp": 80
+   },
+   "fade_out": 0.05
+  },
+  "fo.land": {
+   "file": "audio/assets/foley/fs-831814_run-jump-land.ogg",
+   "start": 11.98,
+   "end": 12.5,
+   "mono": true,
+   "norm_peak_db": -6,
+   "eq": {
+    "hp": 60
+   },
+   "fade_out": 0.1
+  },
+  "fo.skid": {
+   "file": "audio/assets/foley/fs-795518_shoe-skid.ogg",
+   "start": 0,
+   "end": 0.9,
+   "mono": true,
+   "norm_peak_db": -6,
+   "eq": {
+    "hp": 100
+   },
+   "fade_out": 0.2
+  }
+ },
+ "pools": {
+  "fo.p.run": [
+   "fo.run#*"
+  ],
+  "fo.p.jump": [
+   "fo.jump"
+  ],
+  "fo.p.land": [
+   "fo.land"
+  ],
+  "fo.p.skid": [
+   "fo.skid"
+  ]
+ },
+ "rules": [
+  {
+   "name": "fo.run",
+   "match": {
+    "kind": "step"
+   },
+   "pool": "fo.p.run",
+   "mode": "cycle",
+   "gain_db": -6,
+   "jitter_db": 1.5,
+   "pitch": [
+    1,
+    1.5
+   ],
+   "pan": "cue",
+   "align": "attack"
+  },
+  {
+   "name": "fo.skid",
+   "match": {
+    "kind": "skid"
+   },
+   "pool": "fo.p.skid",
+   "gain_db": -6,
+   "pan": -0.1,
+   "align": "peak",
+   "offset": 0.08
+  },
+  {
+   "name": "fo.jump",
+   "match": {
+    "kind": "push"
+   },
+   "pool": "fo.p.jump",
+   "gain_db": -11,
+   "pan": 0,
+   "align": "peak"
+  },
+  {
+   "name": "fo.land",
+   "match": {
+    "kind": "land",
+    "id": "^throw:"
+   },
+   "pool": "fo.p.land",
+   "gain_db": -10,
+   "pan": 0,
+   "align": "attack"
+  },
+  {
+   "name": "fo.hop",
+   "match": {
+    "kind": "land",
+    "id": "^fight:hop"
+   },
+   "pool": "fo.p.run",
+   "mode": "cycle",
+   "cycle_start": 3,
+   "gain_db": -9,
+   "pitch": [
+    1.5,
+    2
+   ],
+   "pan": 0,
+   "align": "attack"
+  }
+ ],
+ "_picks": "fo.run keeps the eight steps with a clean head (under -35 dB) and tail (under -34 dB) from the dump; the strongest (#5) falls on the fourth step, which the music masks most (its hats at 6.0 s)"
+}

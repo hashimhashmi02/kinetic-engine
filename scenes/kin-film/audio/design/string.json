@@ -1,0 +1,98 @@
+{
+ "_doc": "The string: a line pulled taut for each tug, climbing into the fling, and a string snapping loose on the cut, where the music’s drop lands.",
+ "samples": {
+  "st.snap": {
+   "file": "audio/assets/string/fs-537084_guitar-string-snaps.ogg",
+   "start": 11.56,
+   "end": 11.9,
+   "mono": true,
+   "norm_peak_db": -6,
+   "eq": {
+    "hp": 300,
+    "lp": 9000
+   },
+   "fade_out": 0.12
+  },
+  "st.tug.a": {
+   "file": "audio/assets/string/fs-450849_fishing-line-friction.ogg",
+   "start": 0.23,
+   "end": 0.52,
+   "mono": true,
+   "norm_peak_db": -6,
+   "eq": {
+    "hp": 200
+   },
+   "fade_in": 0.008,
+   "fade_out": 0.05,
+   "qa_ok": "the click at 20.64 s is the line’s own crisp squeak inside the take, not an edge"
+  },
+  "st.tug.b": {
+   "file": "audio/assets/string/fs-450849_fishing-line-friction.ogg",
+   "start": 0.53,
+   "end": 0.76,
+   "mono": true,
+   "norm_peak_db": -6,
+   "eq": {
+    "hp": 200
+   },
+   "fade_in": 0.008,
+   "fade_out": 0.05
+  },
+  "st.tug.c": {
+   "file": "audio/assets/string/fs-450849_fishing-line-friction.ogg",
+   "start": 0.76,
+   "end": 0.9,
+   "mono": true,
+   "norm_peak_db": -6,
+   "eq": {
+    "hp": 200
+   },
+   "fade_in": 0.008,
+   "fade_out": 0.08
+  }
+ },
+ "pools": {
+  "st.p.tug": [
+   "st.tug.a",
+   "st.tug.b",
+   "st.tug.c"
+  ],
+  "st.p.snap": [
+   "st.snap"
+  ]
+ },
+ "rules": [
+  {
+   "name": "st.tug",
+   "match": {
+    "kind": "tug"
+   },
+   "pool": "st.p.tug",
+   "mode": "cycle",
+   "gain_db": -4,
+   "gain_ramp": [
+    0,
+    5
+   ],
+   "pitch_ramp": [
+    0,
+    1
+   ],
+   "pan": 0.1,
+   "align": "peak",
+   "offset": 0.04
+  },
+  {
+   "name": "st.snap",
+   "match": {
+    "kind": "snap"
+   },
+   "pool": "st.p.snap",
+   "gain_db": -6,
+   "pan": 0.1,
+   "align": "attack"
+  }
+ ],
+ "_tugs": "the line squeaks as whole gestures (0.23, 0.53 and 0.76 s in the take), not slices: the friction is continuous, so onset slices started mid-sound",
+ "_snap": "the take at 11.58 s: the shortest snap in the file (33 dB down within 0.25 s), so it reads as a line parting, not a guitar ringing"
+}

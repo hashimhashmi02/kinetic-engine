@@ -1,0 +1,79 @@
+{
+ "_doc": "Kin's First Kite: the soundtrack, from real recordings only (credited in CREDITS.md), rendered by the real-sound skill's mix.py from this file and one fragment per category in design/. The recordings themselves live in assets/, which is never committed: the manifests in assets/manifests name where each came from.",
+ "duration": 41.5,
+ "cues": "audio/cues.json",
+ "include": [
+  "audio/design/music.json",
+  "audio/design/ambience.json",
+  "audio/design/foley.json",
+  "audio/design/kite.json",
+  "audio/design/string.json"
+ ],
+ "_buses_doc": "The music rises with the picture from black (0-1.2 s, from -40 dB so frame 0 is near silence), sits 2 dB down from the throw to the stop so the cut can be the loudest moment, steps up 3 dB on the drop (23.4 s, a transient) and back to 0 by night, then settles 6 dB as night falls (27.4-29.4) so the crickets and the wave read, keeping that level into its own ending under the titles.",
+ "buses": {
+  "music": {
+   "gain_db": 0,
+   "auto": [
+    [
+     0,
+     -40
+    ],
+    [
+     1.2,
+     0
+    ],
+    [
+     12.5,
+     0
+    ],
+    [
+     13,
+     -2
+    ],
+    [
+     20.36,
+     -2
+    ],
+    [
+     20.37,
+     0
+    ],
+    [
+     23.38,
+     0
+    ],
+    [
+     23.4,
+     3
+    ],
+    [
+     26.4,
+     3
+    ],
+    [
+     27.4,
+     0
+    ],
+    [
+     29.4,
+     -6
+    ],
+    [
+     41.5,
+     -6
+    ]
+   ]
+  },
+  "amb": {
+   "gain_db": 0
+  },
+  "sfx": {
+   "gain_db": 0
+  }
+ },
+ "master": {
+  "lufs": -14,
+  "ceiling": 0.77,
+  "no_glue": true
+ }
+}

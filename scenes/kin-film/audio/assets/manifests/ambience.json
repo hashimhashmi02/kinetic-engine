@@ -1,0 +1,131 @@
+[
+ {
+  "id": "fs-318316",
+  "category": "ambience",
+  "file": "audio/assets/ambience/fs-318316_pushkar-pigeons.ogg",
+  "title": "130216_01 Outdoor Ambience, pigeons take off. India, Pushkar, Brahma Ghat lake.wav",
+  "author": "Anantich",
+  "source": "freesound",
+  "page_url": "https://freesound.org/people/Anantich/sounds/318316/",
+  "download_url": "https://cdn.freesound.org/previews/318/318316_1937256-hq.ogg",
+  "license": "CC0 1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution": null,
+  "need": "dusk air",
+  "rank": 1,
+  "best_segment": [
+   20,
+   52
+  ],
+  "notes": "Open air by a lake in Pushkar with birds; the pigeons' take-off spikes (+5..+7 dB at 18-19, 110-111, 118 s) are outside the window. Steady at -33..-38 dBFS per second.",
+  "analysis": {
+   "duration": 137.387,
+   "codec": "vorbis",
+   "kbps": 192,
+   "src_rate": 48000,
+   "channels": 2,
+   "peak_dbfs": -16.43,
+   "noise_floor_dbfs": -38.6,
+   "clipped_samples": 0,
+   "attack_at": 0,
+   "centroid_hz": 1549,
+   "rolloff95_hz": 7784
+  }
+ },
+ {
+  "id": "fs-465693",
+  "category": "ambience",
+  "file": "audio/assets/ambience/fs-465693_old-delhi-street.ogg",
+  "title": "Old Delhi street Ambience 02",
+  "author": "Nielsvdb",
+  "source": "freesound",
+  "page_url": "https://freesound.org/people/Nielsvdb/sounds/465693/",
+  "download_url": "https://cdn.freesound.org/previews/465/465693_3315462-hq.ogg",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "\"Old Delhi street Ambience 02\" by Nielsvdb (https://freesound.org/people/Nielsvdb/sounds/465693/), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+  "need": "the city below",
+  "rank": 1,
+  "best_segment": [
+   10,
+   39.5
+  ],
+  "notes": "Recorded in the streets of Old Delhi: bikes, mopeds, tuk-tuks, sellers calling. Low-passed at 2.2 kHz and 8 dB down so it is a murmur from the roof; the window avoids its spikes (+6 dB at 5, 6, 9 and 45 s).",
+  "analysis": {
+   "duration": 61.731,
+   "codec": "vorbis",
+   "kbps": 192,
+   "src_rate": 48000,
+   "channels": 2,
+   "peak_dbfs": 0.2,
+   "noise_floor_dbfs": -33.9,
+   "clipped_samples": 1,
+   "attack_at": 0.238,
+   "centroid_hz": 2131,
+   "rolloff95_hz": 8828
+  }
+ },
+ {
+  "id": "fs-482687",
+  "category": "ambience",
+  "file": "audio/assets/ambience/fs-482687_night-crickets-dogs.ogg",
+  "title": "Night time crickets, distant dogs and traffic ambience.WAV",
+  "author": "SukritSen",
+  "source": "freesound",
+  "page_url": "https://freesound.org/people/SukritSen/sounds/482687/",
+  "download_url": "https://cdn.freesound.org/previews/482/482687_6996854-hq.ogg",
+  "license": "CC0 1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution": null,
+  "need": "night",
+  "rank": 2,
+  "best_segment": null,
+  "notes": "Crickets with distant dogs and traffic; dull above 8 kHz. Not used: the dogs pull focus.",
+  "analysis": {
+   "duration": 69.84,
+   "codec": "vorbis",
+   "kbps": 192,
+   "src_rate": 48000,
+   "channels": 2,
+   "peak_dbfs": -27.78,
+   "noise_floor_dbfs": -50.5,
+   "clipped_samples": 0,
+   "attack_at": 0.225,
+   "centroid_hz": 3071,
+   "rolloff95_hz": 7493
+  }
+ },
+ {
+  "id": "fs-451946",
+  "category": "ambience",
+  "file": "audio/assets/ambience/fs-451946_crickets-distant-city.ogg",
+  "title": "crickets night urban park or residential backyard suburbs distant city skyline and owl India.flac",
+  "author": "kyles",
+  "source": "freesound",
+  "page_url": "https://freesound.org/people/kyles/sounds/451946/",
+  "download_url": "https://cdn.freesound.org/previews/451/451946_612689-hq.ogg",
+  "license": "CC0 1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution": null,
+  "need": "night",
+  "rank": 1,
+  "best_segment": [
+   45,
+   70
+  ],
+  "notes": "Crickets over a distant city in India, steady at -42/-43 dBFS per second; the window 45-70 s has nothing over +2 dB.",
+  "analysis": {
+   "duration": 85.002,
+   "codec": "vorbis",
+   "kbps": 192,
+   "src_rate": 48000,
+   "channels": 2,
+   "peak_dbfs": -25.16,
+   "noise_floor_dbfs": -43.8,
+   "clipped_samples": 0,
+   "attack_at": 0,
+   "centroid_hz": 5631,
+   "rolloff95_hz": 8731
+  }
+ }
+]

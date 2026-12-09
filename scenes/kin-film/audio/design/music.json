@@ -1,0 +1,38 @@
+{
+ "_doc": "Jalandhar (Kevin MacLeod, CC BY 4.0), 81.0 BPM in the source, stretched 2.3 % to 79.12 BPM so the groove's entrance lands on Kin's run (5.2 s) and the drop six film bars later on the cut (23.4 s). Bar lines measured from the transients: groove entrance 11.865 s, drop 82.970 s, late groove 231.150 s; a bar is 2.9627 s in the source, 3.0333 s on film.",
+ "music": {
+  "file": "audio/assets/music/im-jalandhar.mp3",
+  "src_bpm": 81.007,
+  "target_bpm": 79.121,
+  "stretch": "rubberband",
+  "gain_db": 0,
+  "segments": [
+   {
+    "label": "intro (the last 1.7 bars) into groove bars 1-5: rises with the picture, the groove enters on the run at 5.2 s",
+    "src_from": 6.787,
+    "src_to": 26.679,
+    "at": 0,
+    "fade_in": 0.004,
+    "fade_out": 0.1,
+    "qa_ok": "the clicks at 1.60 and 15.80 s are the track’s own percussion: the same 25-27 dB difference spikes are in the source at 8.35 and 22.22 s"
+   },
+   {
+    "label": "the bar before the drop (near silence, building) under the tugs, the drop on the cut at 23.4 s, two bars of it for the hops and the first of night",
+    "src_from": 80.007,
+    "src_to": 88.895,
+    "at": 20.367,
+    "fade_in": 0.008,
+    "fade_out": 0.06
+   },
+   {
+    "label": "the last two groove bars under the night, the track's final downbeat on the titles (35.53 s), its own decay to the end",
+    "src_from": 231.15,
+    "src_to": 242.6,
+    "at": 29.467,
+    "fade_in": 0.008,
+    "fade_out": 0.06,
+    "tail_fade": 1.2
+   }
+  ]
+ }
+}

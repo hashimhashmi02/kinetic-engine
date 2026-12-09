@@ -1,0 +1,98 @@
+[
+ {
+  "id": "fs-831814",
+  "category": "foley",
+  "file": "audio/assets/foley/fs-831814_run-jump-land.ogg",
+  "title": "Running on concrete with jump and landing",
+  "author": "Crimsonblaze",
+  "source": "freesound",
+  "page_url": "https://freesound.org/people/Crimsonblaze/sounds/831814/",
+  "download_url": "https://cdn.freesound.org/previews/831/831814_17959155-hq.ogg",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "\"Running on concrete with jump and landing\" by Crimsonblaze (https://freesound.org/people/Crimsonblaze/sounds/831814/), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+  "need": "Kin's feet",
+  "rank": 1,
+  "best_segment": [
+   0,
+   12.5
+  ],
+  "notes": "Shoes running on concrete (steps every ~0.34 s to 10.5 s), a push-off at 11.64 s and a two-footed landing at 12.02 s. The author asks to be credited and, as a courtesy, for a link to the video in the page's comments.",
+  "analysis": {
+   "duration": 13.304,
+   "codec": "vorbis",
+   "kbps": 192,
+   "src_rate": 44100,
+   "channels": 2,
+   "peak_dbfs": -1.42,
+   "noise_floor_dbfs": -58.4,
+   "clipped_samples": 0,
+   "attack_at": 0.11,
+   "centroid_hz": 5064,
+   "rolloff95_hz": 10379
+  }
+ },
+ {
+  "id": "fs-119912",
+  "category": "foley",
+  "file": "audio/assets/foley/fs-119912_sandals-concrete.ogg",
+  "title": "Footsteps Sandals on Concrete.aif",
+  "author": "ftpalad",
+  "source": "freesound",
+  "page_url": "https://freesound.org/people/ftpalad/sounds/119912/",
+  "download_url": "https://cdn.freesound.org/previews/119/119912_1990698-hq.ogg",
+  "license": "CC0 1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution": null,
+  "need": "Kin's feet",
+  "rank": 2,
+  "best_segment": null,
+  "notes": "Sandals on concrete; quiet steps (-30..-50 dBFS) with one loud one. Not used: the run recording covers every step.",
+  "analysis": {
+   "duration": 5.973,
+   "codec": "vorbis",
+   "kbps": 192,
+   "src_rate": 48000,
+   "channels": 2,
+   "peak_dbfs": -9.99,
+   "noise_floor_dbfs": -61.9,
+   "clipped_samples": 0,
+   "attack_at": 0.268,
+   "centroid_hz": 2566,
+   "rolloff95_hz": 9765
+  }
+ },
+ {
+  "id": "fs-795518",
+  "category": "foley",
+  "file": "audio/assets/foley/fs-795518_shoe-skid.ogg",
+  "title": "Shoes Skidding Across Pavement",
+  "author": "nickeverest69",
+  "source": "freesound",
+  "page_url": "https://freesound.org/people/nickeverest69/sounds/795518/",
+  "download_url": "https://cdn.freesound.org/previews/795/795518_10953998-hq.ogg",
+  "license": "CC0 1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution": null,
+  "need": "skid",
+  "rank": 1,
+  "best_segment": [
+   0,
+   0.9
+  ],
+  "notes": "Several shoe skids on pavement; the first (0-0.9 s) is the longest and loudest.",
+  "analysis": {
+   "duration": 22.918,
+   "codec": "vorbis",
+   "kbps": 110,
+   "src_rate": 44100,
+   "channels": 1,
+   "peak_dbfs": -19.75,
+   "noise_floor_dbfs": -62.6,
+   "clipped_samples": 0,
+   "attack_at": 0.049,
+   "centroid_hz": 1629,
+   "rolloff95_hz": 6503
+  }
+ }
+]

@@ -1,0 +1,69 @@
+[
+ {
+  "id": "im-jalandhar",
+  "category": "music",
+  "file": "audio/assets/music/im-jalandhar.mp3",
+  "title": "Jalandhar",
+  "author": "Kevin MacLeod",
+  "source": "incompetech",
+  "page_url": "https://incompetech.com/music/royalty-free/music.html",
+  "download_url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Jalandhar.mp3",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "\"Jalandhar\" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0, http://creativecommons.org/licenses/by/4.0/",
+  "need": "score",
+  "rank": 1,
+  "best_segment": [
+   6.787,
+   242.6
+  ],
+  "notes": "Sitar, bass and percussion, 81.0 BPM (half of the tracker's 161.5), F minor. A quiet intro, the groove from 11.865 s, a near stop 71-82 s and the drop at 82.970 s, a late groove and its own decay from 237.3 s. Used: intro into groove (6.787-26.679), the bar before the drop through two bars of it (80.007-88.895), the last groove bars and the ending (231.15-242.6).",
+  "analysis": {
+   "duration": 248.947,
+   "codec": "mp3",
+   "kbps": 256,
+   "src_rate": 44100,
+   "channels": 2,
+   "peak_dbfs": 0.2,
+   "noise_floor_dbfs": -25.1,
+   "clipped_samples": 11,
+   "attack_at": 0.028,
+   "centroid_hz": 2047,
+   "rolloff95_hz": 9506,
+   "tempo": 161.5,
+   "key": "F minor"
+  }
+ },
+ {
+  "id": "im-vadodora",
+  "category": "music",
+  "file": "audio/assets/music/im-vadodora.mp3",
+  "title": "Vadodora",
+  "author": "Kevin MacLeod",
+  "source": "incompetech",
+  "page_url": "https://incompetech.com/music/royalty-free/music.html",
+  "download_url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Vadodora.mp3",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "\"Vadodora\" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0, http://creativecommons.org/licenses/by/4.0/",
+  "need": "score",
+  "rank": 2,
+  "best_segment": null,
+  "notes": "Sitar, bansuri, tambura, 95.7 BPM, D minor. Flat dynamics (every section within 2 dB, 6240 samples over full scale in the decode) and no stop before a drop: not used.",
+  "analysis": {
+   "duration": 222.746,
+   "codec": "mp3",
+   "kbps": 256,
+   "src_rate": 44100,
+   "channels": 2,
+   "peak_dbfs": 1.3,
+   "noise_floor_dbfs": -32.8,
+   "clipped_samples": 6240,
+   "attack_at": 0.867,
+   "centroid_hz": 1406,
+   "rolloff95_hz": 9808,
+   "tempo": 95.7,
+   "key": "D minor"
+  }
+ }
+]
