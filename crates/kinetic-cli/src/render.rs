@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use kinetic_core::Timeline;
 use kinetic_export::{
-    progress_line, AdapterChoice, Export, Frames, Gpu, Target, VideoSettings, Writer,
+    progress_line, AdapterChoice, Export, Frames, Gpu, Soundtrack, Target, VideoSettings, Writer,
 };
 use kinetic_reload::{load, SceneCrate};
 
@@ -22,11 +22,24 @@ options:
   --crf <0-51>          x264 quality, lower is better (default 16)
   --range <from>..<to>  only the frames between these times in seconds; either end
                         may be left out, as in 2.5.. or ..4
+  --audio <file>        the video's sound, instead of the scene's own soundtrack
+  --no-audio            a silent video, even if the scene has a soundtrack
 
 KINETIC_ADAPTER=software renders on the CPU; KINETIC_FFMPEG picks the ffmpeg program.";
 
 const DEFAULT_FPS: f64 = 60.0;
 const DEFAULT_CRF: u8 = 16;
+
+/// Where a video's sound comes from.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Sound {
+    /// The soundtrack the scene names, if it names one.
+    Scene,
+    /// This file, whatever the scene says.
+    File(PathBuf),
+    /// None.
+    Silent,
+}
 
 /// What `kinetic render` was asked to do.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,6 +49,7 @@ pub struct RenderArgs {
     pub fps: f64,
     pub size: Option<(u32, u32)>,
     pub range: Option<(f64, f64)>,
+    pub sound: Sound,
 }
 
 /// Reads the arguments that follow `kinetic render`.
@@ -43,6 +57,7 @@ pub fn parse(args: &[&str]) -> Result<RenderArgs, String> {
     let mut scene = None;
     let (mut video, mut frames) = (None, None);
     let (mut fps, mut size, mut crf, mut range) = (DEFAULT_FPS, None, None, None);
+    let (mut audio, mut silent) = (None, false);
     let mut rest = args.iter();
     while let Some(&arg) = rest.next() {
         let mut value = || rest.next().copied().ok_or_else(|| format!("{arg} needs a value"));
@@ -53,6 +68,8 @@ pub fn parse(args: &[&str]) -> Result<RenderArgs, String> {
             "--size" => size = Some(parse_size(value()?)?),
             "--crf" => crf = Some(parse_number::<u8>(arg, value()?)?),
             "--range" => range = Some(parse_range(value()?)?),
+            "--audio" => audio = Some(PathBuf::from(value()?)),
+            "--no-audio" => silent = true,
             flag if flag.starts_with('-') && flag.len() > 1 => {
                 return Err(format!("unknown option {flag}"));
             }
@@ -63,6 +80,15 @@ pub fn parse(args: &[&str]) -> Result<RenderArgs, String> {
     let scene = scene.ok_or(
         "render needs a scene directory, for example: kinetic render scenes/hello -o out/hello.mp4",
     )?;
+    let sound = match (audio, silent) {
+        (Some(_), true) => return Err("choose --audio or --no-audio, not both".into()),
+        (Some(file), false) => Sound::File(file),
+        (None, true) => Sound::Silent,
+        (None, false) => Sound::Scene,
+    };
+    if frames.is_some() && matches!(sound, Sound::File(_)) {
+        return Err("--audio needs a video; PNG frames have no sound".into());
+    }
     let output = match (video, frames) {
         (Some(_), Some(_)) => return Err("choose one output: -o for a video or --frames".into()),
         (None, Some(_)) if crf.is_some() => {
@@ -87,7 +113,7 @@ pub fn parse(args: &[&str]) -> Result<RenderArgs, String> {
             Target::Video { path, crf }
         }
     };
-    Ok(RenderArgs { scene, output, fps, size, range })
+    Ok(RenderArgs { scene, output, fps, size, range, sound })
 }
 
 /// Where a video goes when no output is named: `out/<scene folder>.mp4` under the current
@@ -139,6 +165,21 @@ fn default_size(timeline: &Timeline) -> (u32, u32) {
     (even(timeline.size.x), even(timeline.size.y))
 }
 
+/// The sound a video render gets: the scene's soundtrack (a path relative to its crate) or
+/// the `--audio` file, starting at the first frame's time so a range hears its own stretch.
+/// PNG frames get none.
+fn soundtrack(args: &RenderArgs, timeline: &Timeline, frames: &Frames) -> Option<Soundtrack> {
+    if !matches!(args.output, Target::Video { .. }) {
+        return None;
+    }
+    let path = match &args.sound {
+        Sound::Scene => args.scene.join(timeline.soundtrack.as_ref()?),
+        Sound::File(path) => path.clone(),
+        Sound::Silent => return None,
+    };
+    Some(Soundtrack { path, start: frames.time(frames.first()) })
+}
+
 /// Builds the scene crate in `dir` and loads its timeline.
 pub fn load_scene(dir: &Path) -> Result<Timeline, String> {
     let scene = SceneCrate::open(dir).map_err(|e| e.to_string())?;
@@ -165,17 +206,25 @@ pub fn run(args: &RenderArgs) -> Result<(), String> {
     if let Some((from, to)) = args.range {
         frames = frames.range(from, to).map_err(|e| e.to_string())?;
     }
+    let soundtrack = soundtrack(args, &timeline, &frames);
+    if let Some(sound) = &soundtrack {
+        sound.validate().map_err(|e| e.to_string())?;
+    }
     let (width, height) = args.size.unwrap_or_else(|| default_size(&timeline));
     let export = Export::new(&timeline, frames, width, height).map_err(|e| e.to_string())?;
     let gpu = Gpu::headless(AdapterChoice::from_env()).map_err(|e| e.to_string())?;
     let mut sink =
-        Writer::open(&args.output, width, height, args.fps).map_err(|e| e.to_string())?;
+        Writer::open_with_soundtrack(&args.output, width, height, args.fps, soundtrack.as_ref())
+            .map_err(|e| e.to_string())?;
     eprintln!(
         "rendering {} frames at {width}x{height}, {} fps, on {}",
         frames.len(),
         args.fps,
         gpu.adapter_name
     );
+    if let Some(sound) = &soundtrack {
+        eprintln!("with sound from {}", sound.path.display());
+    }
     let started = Instant::now();
     let mut progress = Progress::new(frames.len(), std::io::stderr().is_terminal());
     let rendered = export.run(&gpu, |frame, rgba| {
@@ -254,6 +303,7 @@ mod tests {
         assert_eq!(args.scene, PathBuf::from("scenes/hello"));
         assert_eq!(args.output, Target::Video { path: "out/hello.mp4".into(), crf: 16 });
         assert_eq!((args.fps, args.size, args.range), (60.0, None, None));
+        assert_eq!(args.sound, Sound::Scene);
     }
 
     #[test]
@@ -275,6 +325,35 @@ mod tests {
         let trailing = ok("scenes/v1.2/ --crf 20");
         let path = Path::new("out").join("v1.2.mp4");
         assert_eq!(trailing.output, Target::Video { path, crf: 20 });
+    }
+
+    #[test]
+    fn sound_comes_from_the_scene_a_file_or_nowhere() {
+        assert_eq!(ok("s --audio song.wav").sound, Sound::File("song.wav".into()));
+        assert_eq!(ok("s --no-audio").sound, Sound::Silent);
+        assert_eq!(ok("s --frames f").sound, Sound::Scene, "frames ignore the scene's sound");
+        assert!(err("s --audio a.wav --no-audio").contains("not both"));
+        assert!(err("s --frames f --audio a.wav").contains("no sound"));
+    }
+
+    #[test]
+    fn the_scene_soundtrack_is_relative_to_its_crate_and_starts_at_the_first_frame() {
+        let mut scene = kinetic_core::Scene::new();
+        scene.set_soundtrack("audio/theme.m4a");
+        scene.wait(10.0);
+        let timeline = scene.build();
+        let frames = Frames::new(timeline.duration, 30.0).expect("frames");
+        let later = frames.range(2.5, 4.0).expect("range");
+
+        let args = ok("scenes/kite --range 2.5..4");
+        let sound = soundtrack(&args, &timeline, &later).expect("a soundtrack");
+        assert_eq!(sound.path, Path::new("scenes/kite").join("audio/theme.m4a"));
+        assert_eq!(sound.start, 2.5);
+        let file = soundtrack(&ok("s --audio x.wav"), &timeline, &frames).expect("the file");
+        assert_eq!((file.path, file.start), (PathBuf::from("x.wav"), 0.0));
+        assert_eq!(soundtrack(&ok("s --no-audio"), &timeline, &frames), None);
+        assert_eq!(soundtrack(&ok("s --frames f"), &timeline, &frames), None);
+        assert_eq!(soundtrack(&ok("s"), &kinetic_core::Scene::new().build(), &frames), None);
     }
 
     #[test]

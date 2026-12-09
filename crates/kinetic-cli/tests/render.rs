@@ -117,3 +117,56 @@ fn a_folder_without_a_scene_is_named() {
     assert!(!output.status.success());
     assert!(stderr.contains("has no Cargo.toml"), "{stderr}");
 }
+
+#[test]
+fn an_audio_file_becomes_the_video_sound() {
+    if !have_ffmpeg() {
+        return;
+    }
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("render");
+    std::fs::create_dir_all(&dir).expect("dir");
+    let tone = dir.join("tone.wav");
+    let made = Command::new("ffmpeg")
+        .args(["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=5"])
+        .arg(&tone)
+        .status()
+        .expect("make a tone");
+    assert!(made.success());
+    let out = dir.join("hello-sound.mp4");
+    let _ = std::fs::remove_file(&out);
+    let scene = hello();
+    let output = kinetic(&[
+        "render",
+        &scene.to_string_lossy(),
+        "-o",
+        &out.to_string_lossy(),
+        "--size",
+        "160x90",
+        "--fps",
+        "10",
+        "--range",
+        "1..2",
+        "--audio",
+        &tone.to_string_lossy(),
+    ]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert!(stderr.contains("with sound from"), "{stderr}");
+
+    let probe = Command::new("ffprobe")
+        .args(["-v", "error", "-show_entries", "stream=codec_type,codec_name,duration"])
+        .args(["-of", "compact=nk=0:p=0"])
+        .arg(&out)
+        .output()
+        .expect("run ffprobe");
+    let info = String::from_utf8_lossy(&probe.stdout).replace('\r', "");
+    let audio = info.lines().find(|l| l.contains("codec_type=audio")).expect("an audio stream");
+    assert!(audio.contains("codec_name=aac"), "{info}");
+    // Eleven frames at 10 fps last 1.1 s, and so does the sound.
+    let duration: f64 = audio
+        .split('|')
+        .find_map(|kv| kv.strip_prefix("duration="))
+        .and_then(|d| d.parse().ok())
+        .expect("duration");
+    assert!((duration - 1.1).abs() < 0.05, "{info}");
+}
