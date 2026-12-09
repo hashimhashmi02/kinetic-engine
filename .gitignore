@@ -27,3 +27,8 @@ Thumbs.db
 
 # claude code local state
 .claude/settings.local.json
+
+# sound work: downloaded recordings are never committed (see scenes/kin-film/audio/SOUND_BRIEF.md)
+scenes/*/audio/assets/*
+!scenes/*/audio/assets/manifests/
+scenes/*/out/

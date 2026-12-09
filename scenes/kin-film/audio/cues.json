@@ -1,0 +1,231 @@
+{
+ "_doc": "Kin's First Kite: the cue list, computed from the beat times in scenes/kin-film/src/lib.rs (T_THROW, T_LAUNCH, T_RIVAL, T_CUT, T_NIGHT, T_TITLES, T_END and the pose timings in each beat).",
+ "fps": 60,
+ "bpm": 97,
+ "total": 2490,
+ "acts": {
+  "opening": {
+   "from": 0,
+   "dur": 312
+  },
+  "entrance": {
+   "from": 312,
+   "dur": 468
+  },
+  "launch": {
+   "from": 780,
+   "dur": 360
+  },
+  "fight": {
+   "from": 1140,
+   "dur": 510
+  },
+  "night": {
+   "from": 1650,
+   "dur": 450
+  },
+  "titles": {
+   "from": 2100,
+   "dur": 390
+  }
+ },
+ "cue": {
+  "run": 312,
+  "throw": 765,
+  "launch": 783,
+  "rival": 1140,
+  "cut": 1404,
+  "night": 1650,
+  "titles": 2100,
+  "wordmark": 2146.8,
+  "end": 2490
+ },
+ "events": [
+  {
+   "f": 324,
+   "kind": "step",
+   "weight": 0.7,
+   "id": "entrance:run:step:0",
+   "pan": -0.1
+  },
+  {
+   "f": 336,
+   "kind": "step",
+   "weight": 0.7,
+   "id": "entrance:run:step:1",
+   "pan": -0.1
+  },
+  {
+   "f": 348,
+   "kind": "step",
+   "weight": 0.7,
+   "id": "entrance:run:step:2",
+   "pan": -0.1
+  },
+  {
+   "f": 360,
+   "kind": "step",
+   "weight": 0.7,
+   "id": "entrance:run:step:3",
+   "pan": -0.1
+  },
+  {
+   "f": 372,
+   "kind": "step",
+   "weight": 0.7,
+   "id": "entrance:run:step:4",
+   "pan": -0.1
+  },
+  {
+   "f": 384,
+   "kind": "step",
+   "weight": 0.7,
+   "id": "entrance:run:step:5",
+   "pan": -0.1
+  },
+  {
+   "f": 396,
+   "kind": "step",
+   "weight": 0.7,
+   "id": "entrance:run:step:6",
+   "pan": -0.1
+  },
+  {
+   "f": 408,
+   "kind": "step",
+   "weight": 0.7,
+   "id": "entrance:run:step:7",
+   "pan": -0.1
+  },
+  {
+   "f": 420,
+   "kind": "step",
+   "weight": 0.7,
+   "id": "entrance:run:step:8",
+   "pan": -0.1
+  },
+  {
+   "f": 432,
+   "kind": "step",
+   "weight": 0.7,
+   "id": "entrance:run:step:9",
+   "pan": -0.1
+  },
+  {
+   "f": 432,
+   "kind": "skid",
+   "weight": 1,
+   "id": "entrance:skid",
+   "dur": 27
+  },
+  {
+   "f": 576,
+   "kind": "gust",
+   "weight": 0.8,
+   "id": "entrance:wind",
+   "dur": 108,
+   "apexFrac": 0.28
+  },
+  {
+   "f": 765,
+   "kind": "push",
+   "weight": 0.6,
+   "id": "throw:jump"
+  },
+  {
+   "f": 783,
+   "kind": "whoosh",
+   "weight": 1,
+   "id": "throw:kite:launch",
+   "dur": 54,
+   "apexFrac": 0.3,
+   "pan": 0.15
+  },
+  {
+   "f": 799.8,
+   "kind": "land",
+   "weight": 0.9,
+   "id": "throw:land"
+  },
+  {
+   "f": 1140,
+   "kind": "whoosh",
+   "weight": 0.7,
+   "id": "fight:rival:in",
+   "dur": 48,
+   "pan": 0.5
+  },
+  {
+   "f": 1236,
+   "kind": "tug",
+   "weight": 0.6,
+   "id": "fight:tug:0"
+  },
+  {
+   "f": 1296,
+   "kind": "tug",
+   "weight": 0.7,
+   "id": "fight:tug:1"
+  },
+  {
+   "f": 1344,
+   "kind": "tug",
+   "weight": 0.8,
+   "id": "fight:tug:2"
+  },
+  {
+   "f": 1377,
+   "kind": "tug",
+   "weight": 1,
+   "id": "fight:fling"
+  },
+  {
+   "f": 1404,
+   "kind": "snap",
+   "weight": 1.6,
+   "id": "fight:cut"
+  },
+  {
+   "f": 1440,
+   "kind": "drift",
+   "weight": 0.4,
+   "id": "fight:rival:away",
+   "dur": 144,
+   "pan": 0.4
+  },
+  {
+   "f": 1444.2,
+   "kind": "land",
+   "weight": 0.5,
+   "id": "fight:hop:0",
+   "variant": "light"
+  },
+  {
+   "f": 1469.4,
+   "kind": "land",
+   "weight": 0.5,
+   "id": "fight:hop:1",
+   "variant": "light"
+  },
+  {
+   "f": 1650,
+   "kind": "swell",
+   "weight": 0.6,
+   "id": "night:fall",
+   "dur": 216
+  },
+  {
+   "f": 2146.8,
+   "kind": "bell",
+   "weight": 0.7,
+   "id": "titles:wordmark"
+  },
+  {
+   "f": 2388,
+   "kind": "fade",
+   "weight": 1,
+   "id": "titles:out",
+   "dur": 84
+  }
+ ]
+}
