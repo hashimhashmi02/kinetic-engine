@@ -210,6 +210,20 @@ cargo run -p kinetic-cli -- bench scenes/text                       # how long e
 
 Frame `n` is rendered at time `n / fps`, never by adding up frame times, so a render never drifts and any frame can be rendered on its own.
 
+### Sound
+
+A scene can name one finished soundtrack, as a path relative to its crate. It plays from time 0, and `kinetic render` mixes it into the video as AAC, padded with silence or cut to the last frame:
+
+```rust
+use kinetic_core::Scene;
+
+fn scene(s: &mut Scene) {
+    s.set_soundtrack("audio/soundtrack.m4a");
+}
+```
+
+A `--range` render hears its own stretch of the sound. `--audio <file>` uses another file, `--no-audio` makes a silent video, and PNG frames never have sound. The soundtrack is never read while the timeline is evaluated, so the sound is cut to the picture, not the other way round. *Kin's First Kite* is scored this way from real, licensed recordings: see [its sound brief](scenes/kin-film/audio/SOUND_BRIEF.md) and [credits](scenes/kin-film/audio/CREDITS.md).
+
 ## Examples
 
 The scenes in [`scenes/`](scenes/) are the examples, from a first circle to the film: `hello`, `morph`, `text`, `effects` (groups, glow, blur and the camera), `kin` (a character rig built from paths and groups) and `kin-film`. [The gallery](scenes/README.md) shows each one moving, with what it demonstrates. Open any of them with `preview`.
