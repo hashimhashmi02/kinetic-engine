@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - Scenes can name a soundtrack with `Scene::set_soundtrack`, a path relative to the scene crate. `kinetic render` mixes it into videos as AAC, cut or padded to the frames, and a `--range` render hears its own stretch. `--audio <file>` replaces it and `--no-audio` leaves the video silent. The timeline format gains an optional `soundtrack` field; older timelines still load.
 - `kinetic-export` gains `Soundtrack`, `Encoder::spawn_with_soundtrack` and `Writer::open_with_soundtrack`; `Encoder::spawn` and `Writer::open` still make silent videos.
