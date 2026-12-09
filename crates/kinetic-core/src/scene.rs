@@ -158,6 +158,7 @@ pub struct Scene {
     texts: Vec<TextState>,
     camera: Option<NodeId>,
     motion_blur: Option<MotionBlur>,
+    soundtrack: Option<String>,
     cursor: f64,
     end: f64,
 }
@@ -179,6 +180,7 @@ impl Scene {
             texts: Vec::new(),
             camera: None,
             motion_blur: None,
+            soundtrack: None,
             cursor: 0.0,
             end: 0.0,
         }
@@ -201,6 +203,14 @@ impl Scene {
             shutter: shutter.min(1.0),
             samples: samples.min(MotionBlur::MAX_SAMPLES),
         });
+    }
+
+    /// Names a sound file that plays with the scene from time 0: a path relative to the scene
+    /// crate's folder, such as `"audio/soundtrack.m4a"`. Nothing reads the file while the
+    /// timeline is evaluated; `kinetic render` mixes it into videos, so the sound is cut to
+    /// the scene's timing, not the other way round.
+    pub fn set_soundtrack(&mut self, path: impl Into<String>) {
+        self.soundtrack = Some(path.into());
     }
 
     /// Adds a node, drawn above everything added before it.
@@ -344,6 +354,7 @@ impl Scene {
             tracks: self.tracks,
             camera: self.camera,
             motion_blur: self.motion_blur,
+            soundtrack: self.soundtrack,
         }
     }
 

@@ -28,6 +28,10 @@ pub struct Timeline {
     /// Motion blur for renders of this timeline, if any.
     #[serde(default)]
     pub motion_blur: Option<MotionBlur>,
+    /// A sound file that plays with the scene from time 0, as a path relative to the scene
+    /// crate's folder, if any (see `Scene::set_soundtrack`). Evaluation never reads it.
+    #[serde(default)]
+    pub soundtrack: Option<String>,
 }
 
 /// Motion blur: each frame is the average of the scene at several moments spread across
@@ -228,6 +232,7 @@ mod tests {
             tracks: vec![track],
             camera: None,
             motion_blur: None,
+            soundtrack: None,
         }
     }
 
@@ -440,6 +445,17 @@ mod tests {
             let view = s.build().evaluate(1.0).view;
             assert!(view.is_finite());
         }
+    }
+
+    #[test]
+    fn a_soundtrack_is_carried_but_never_changes_a_frame() {
+        let mut s = crate::scene::Scene::new();
+        s.set_soundtrack("audio/theme.m4a");
+        let with = s.build();
+        assert_eq!(with.soundtrack.as_deref(), Some("audio/theme.m4a"));
+        let without = Timeline { soundtrack: None, ..with.clone() };
+        assert_eq!(with.evaluate(0.5), without.evaluate(0.5));
+        assert_eq!(crate::scene::Scene::new().build().soundtrack, None);
     }
 
     mod motion_blur {

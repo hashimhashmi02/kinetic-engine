@@ -192,6 +192,8 @@ Built in M3. A scene is a crate whose library is a `cdylib` (plus `rlib`, so its
 
 Record choices here as they are made, newest first, one line each with the reason.
 
+- Sound is not part of evaluation: a scene names one finished soundtrack file (`Scene::set_soundtrack`, a path relative to its crate) that plays from time 0, and `kinetic render` mixes it into the video with ffmpeg. Frames stay a pure function of time, the timeline stays plain data, and the sound is cut to the picture's timing in an audio tool rather than placed by scene code. The field is optional in the wire format, so scenes built before it still load.
+
 - A scene made by `kinetic new` outside a checkout depends on `kinetic-core` from GitHub at the tag of the binary's own version (`v1.0.0`), not the default branch: a released binary then always builds scenes against the timeline format and library ABI it reads, however far `main` has moved.
 - Motion that depends on other motion (a kite string tied to a moving hand) is sampled from a probe build of the scene at a fixed rate and added back as linear tracks, rather than adding expressions or constraints to the timeline: tracks stay plain data, and the probe is just another pure evaluation.
 - Code shared by scenes (Kin's rig) lives in plain library crates under `scenes/` that depend on core only and do not call `kinetic_scene!`: two scene crates export the same C entry points and cannot be linked together, and the editor loads only scene crates.

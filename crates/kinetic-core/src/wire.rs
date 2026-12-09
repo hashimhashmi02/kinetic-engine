@@ -97,6 +97,22 @@ mod tests {
     }
 
     #[test]
+    fn a_soundtrack_crosses_and_a_payload_without_one_still_reads() {
+        let mut s = Scene::new();
+        s.set_soundtrack("audio/theme.m4a");
+        let timeline = s.build();
+        let bytes = encode(&timeline).expect("encode");
+        assert_eq!(decode(&bytes).expect("decode"), timeline);
+
+        // A scene built before soundtracks existed sends no such field.
+        let mut json: serde_json::Value = serde_json::from_slice(&bytes[HEADER..]).expect("json");
+        json.as_object_mut().expect("object").remove("soundtrack");
+        let mut older = bytes[..HEADER].to_vec();
+        older.extend(serde_json::to_vec(&json).expect("json"));
+        assert_eq!(decode(&older).expect("decode").soundtrack, None);
+    }
+
+    #[test]
     fn rejects_bytes_without_the_header() {
         assert_eq!(decode(b"{}"), Err(WireError::NotATimeline));
         assert_eq!(decode(b"KNT"), Err(WireError::NotATimeline));
