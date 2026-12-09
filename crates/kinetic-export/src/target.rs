@@ -2,7 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::{ffmpeg_program, Encoder, ExportError, FrameTime, PngSequence, VideoSettings};
+use crate::{
+    ffmpeg_program, Encoder, ExportError, FrameTime, PngSequence, Soundtrack, VideoSettings,
+};
 
 /// Where an export's frames go.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,14 +42,31 @@ impl Writer {
     /// Opens `target` for frames `width` x `height` pixels at `fps`. A video's folder is
     /// created if needed, and its settings are checked before ffmpeg starts.
     pub fn open(target: &Target, width: u32, height: u32, fps: f64) -> Result<Self, ExportError> {
+        Self::open_with_soundtrack(target, width, height, fps, None)
+    }
+
+    /// As [`Writer::open`], with `soundtrack` as a video's sound. PNG frames have no
+    /// sound, so a frames target ignores it.
+    pub fn open_with_soundtrack(
+        target: &Target,
+        width: u32,
+        height: u32,
+        fps: f64,
+        soundtrack: Option<&Soundtrack>,
+    ) -> Result<Self, ExportError> {
         match target {
             Target::Video { path, crf } => {
                 let settings = VideoSettings { width, height, fps, crf: *crf };
                 settings.validate()?;
+                if let Some(sound) = soundtrack {
+                    sound.validate()?;
+                }
                 if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
                     std::fs::create_dir_all(dir).map_err(|e| ExportError::io(dir, e))?;
                 }
-                Ok(Self::Video(Encoder::spawn(ffmpeg_program(), path, &settings)?))
+                let encoder =
+                    Encoder::spawn_with_soundtrack(ffmpeg_program(), path, &settings, soundtrack)?;
+                Ok(Self::Video(encoder))
             }
             Target::Frames(dir) => Ok(Self::Frames(PngSequence::create(dir, width, height)?)),
         }
@@ -95,5 +114,11 @@ mod tests {
         let error = Writer::open(&target, 333, 200, 30.0).expect_err("odd width");
         assert!(error.to_string().contains("334x200"), "{error}");
         assert!(!Path::new("never").exists(), "no folder is made for settings that fail");
+        let sound = Soundtrack::new("never/sound.wav");
+        let target = Target::Video { path: "never/made.mp4".into(), crf: 16 };
+        let error = Writer::open_with_soundtrack(&target, 334, 200, 30.0, Some(&sound))
+            .expect_err("no such sound");
+        assert!(error.to_string().contains("sound.wav"), "{error}");
+        assert!(!Path::new("never").exists(), "no folder is made for a missing soundtrack");
     }
 }

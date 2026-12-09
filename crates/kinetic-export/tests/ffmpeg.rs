@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use kinetic_export::{ffmpeg_program, Encoder, ExportError, VideoSettings};
+use kinetic_export::{ffmpeg_program, Encoder, ExportError, Soundtrack, VideoSettings};
 
 fn have_ffmpeg() -> bool {
     let works = |program: &std::ffi::OsStr| {
@@ -72,6 +72,86 @@ fn encodes_a_clip_that_ffprobe_reads_back() {
     ] {
         assert!(info.lines().any(|l| l == line), "missing {line} in\n{info}");
     }
+}
+
+/// A three-second 440 Hz tone at an eighth of full scale (RMS 0.088), made by ffmpeg.
+fn tone() -> PathBuf {
+    let path = out_dir().join("tone.wav");
+    let made = Command::new(ffmpeg_program())
+        .args(["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3"])
+        .arg(&path)
+        .status()
+        .expect("run ffmpeg");
+    assert!(made.success());
+    path
+}
+
+/// The duration ffprobe reports for the audio stream, and the loudness (RMS) of each tenth
+/// of a second of it.
+fn audio(path: &Path) -> (f64, Vec<f32>) {
+    let output = Command::new("ffprobe")
+        .args([
+            "-v",
+            "error",
+            "-select_streams",
+            "a:0",
+            "-show_entries",
+            "stream=codec_name,duration",
+        ])
+        .args(["-of", "default=noprint_wrappers=1"])
+        .arg(path)
+        .output()
+        .expect("run ffprobe");
+    let info = String::from_utf8_lossy(&output.stdout).replace('\r', "");
+    assert!(info.contains("codec_name=aac"), "no AAC stream in\n{info}");
+    let duration = info
+        .lines()
+        .find_map(|l| l.strip_prefix("duration="))
+        .and_then(|d| d.parse().ok())
+        .expect("duration");
+    let pcm = Command::new(ffmpeg_program())
+        .args(["-v", "error", "-i"])
+        .arg(path)
+        .args(["-map", "0:a:0", "-ac", "1", "-ar", "8000", "-f", "f32le", "pipe:1"])
+        .output()
+        .expect("decode audio");
+    let samples: Vec<f32> =
+        pcm.stdout.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
+    let rms = samples
+        .chunks(800)
+        .map(|c| (c.iter().map(|s| s * s).sum::<f32>() / c.len() as f32).sqrt())
+        .collect();
+    (duration, rms)
+}
+
+#[test]
+fn a_soundtrack_is_cut_or_padded_to_the_frames() {
+    if !have_ffmpeg() {
+        return;
+    }
+    let settings = VideoSettings { width: 32, height: 32, fps: 30.0, crf: 20 };
+    let encode = |name: &str, sound: &Soundtrack| {
+        let path = out_dir().join(name);
+        let mut encoder =
+            Encoder::spawn_with_soundtrack(ffmpeg_program(), &path, &settings, Some(sound))
+                .expect("spawn");
+        for _ in 0..30 {
+            encoder.write_frame(&solid(&settings, [0, 0, 0])).expect("frame");
+        }
+        encoder.finish().expect("finish");
+        audio(&path)
+    };
+
+    // One second of frames over a three-second tone: the tone is cut at one second.
+    let (duration, rms) = encode("tone-cut.mp4", &Soundtrack::new(tone()));
+    assert!((duration - 1.0).abs() < 0.05, "{duration}");
+    assert!(rms[1..9].iter().all(|&r| r > 0.05), "{rms:?}");
+
+    // Starting 2.5 s in leaves half a second of tone, then silence to the last frame.
+    let (duration, rms) = encode("tone-pad.mp4", &Soundtrack { path: tone(), start: 2.5 });
+    assert!((duration - 1.0).abs() < 0.05, "{duration}");
+    assert!(rms[1..4].iter().all(|&r| r > 0.05), "{rms:?}");
+    assert!(rms[6..9].iter().all(|&r| r < 0.005), "{rms:?}");
 }
 
 #[test]

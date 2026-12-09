@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use kinetic_render::RenderError;
 
 pub use export::{Bench, Export};
-pub use ffmpeg::{ffmpeg_program, Encoder, VideoSettings};
+pub use ffmpeg::{ffmpeg_program, Encoder, Soundtrack, VideoSettings};
 pub use frames::{FrameTime, Frames};
 pub use hash::frame_hash;
 /// The device types an [`Export`] runs on, so callers need not depend on the renderer.

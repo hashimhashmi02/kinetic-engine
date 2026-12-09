@@ -62,8 +62,20 @@ impl VideoSettings {
     /// Frames come in as sRGB RGBA8 and leave as BT.709 limited-range 4:2:0 H.264, tagged
     /// as such, so players show the colours that were rendered.
     pub fn args(&self, output: &Path) -> Vec<OsString> {
+        self.args_with_soundtrack(output, None)
+    }
+
+    /// As [`VideoSettings::args`], with `soundtrack` as the video's sound: AAC, starting
+    /// `soundtrack.start` seconds into the file, padded with silence or cut so it lasts
+    /// exactly as long as the frames.
+    pub fn args_with_soundtrack(
+        &self,
+        output: &Path,
+        soundtrack: Option<&Soundtrack>,
+    ) -> Vec<OsString> {
         let size = format!("{}x{}", self.width, self.height);
-        let mut args: Vec<OsString> = [
+        let strings = |items: &[&str]| items.iter().map(OsString::from).collect::<Vec<_>>();
+        let mut args = strings(&[
             "-hide_banner",
             "-loglevel",
             "error",
@@ -78,6 +90,16 @@ impl VideoSettings {
             &self.fps.to_string(),
             "-i",
             "pipe:0",
+        ]);
+        if let Some(sound) = soundtrack {
+            if sound.start > 0.0 {
+                args.extend(strings(&["-ss", &sound.start.to_string()]));
+            }
+            args.push("-i".into());
+            args.push(sound.path.as_os_str().to_owned());
+            args.extend(strings(&["-map", "0:v:0", "-map", "1:a:0"]));
+        }
+        args.extend(strings(&[
             "-vf",
             "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
             "-c:v",
@@ -96,12 +118,47 @@ impl VideoSettings {
             "tv",
             "-movflags",
             "+faststart",
-        ]
-        .into_iter()
-        .map(OsString::from)
-        .collect();
+        ]));
+        if soundtrack.is_some() {
+            // apad makes the sound at least as long as the frames, -shortest stops it there.
+            args.extend(strings(&["-c:a", "aac", "-b:a", "192k", "-af", "apad", "-shortest"]));
+        }
         args.push(output.as_os_str().to_owned());
         args
+    }
+}
+
+/// A sound file to play under a video.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Soundtrack {
+    /// The file: anything ffmpeg reads that has an audio stream (WAV, FLAC, AAC, MP3, Ogg).
+    pub path: PathBuf,
+    /// Where in the file the video's first frame falls, in seconds, so a render of a later
+    /// stretch of a scene hears the same moment of its sound.
+    pub start: f64,
+}
+
+impl Soundtrack {
+    /// `path`, played from its beginning.
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        Self { path: path.into(), start: 0.0 }
+    }
+
+    /// Checks the file is there and the start is a time, before ffmpeg starts.
+    pub fn validate(&self) -> Result<(), ExportError> {
+        if !self.path.is_file() {
+            return Err(ExportError::Settings(format!(
+                "soundtrack {} is not a file",
+                self.path.display()
+            )));
+        }
+        if !(self.start.is_finite() && self.start >= 0.0) {
+            return Err(ExportError::Settings(format!(
+                "soundtrack start {} must be 0 or later",
+                self.start
+            )));
+        }
+        Ok(())
     }
 }
 
@@ -125,10 +182,23 @@ impl Encoder {
         output: &Path,
         settings: &VideoSettings,
     ) -> Result<Self, ExportError> {
+        Self::spawn_with_soundtrack(program, output, settings, None)
+    }
+
+    /// As [`Encoder::spawn`], with `soundtrack` mixed in as the video's sound.
+    pub fn spawn_with_soundtrack(
+        program: impl AsRef<std::ffi::OsStr>,
+        output: &Path,
+        settings: &VideoSettings,
+        soundtrack: Option<&Soundtrack>,
+    ) -> Result<Self, ExportError> {
         settings.validate()?;
+        if let Some(sound) = soundtrack {
+            sound.validate()?;
+        }
         let program = program.as_ref();
         let mut child = Command::new(program)
-            .args(settings.args(output))
+            .args(settings.args_with_soundtrack(output, soundtrack))
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
@@ -309,6 +379,38 @@ mod tests {
         assert!(joined.contains("-crf 20"));
         assert!(joined.contains("-colorspace bt709"));
         assert_eq!(args.last().map(String::as_str), Some("out.mp4"));
+    }
+
+    #[test]
+    fn a_soundtrack_is_a_second_input_mapped_to_aac_and_cut_to_the_frames() {
+        let settings = VideoSettings { width: 640, height: 360, fps: 30.0, crf: 20 };
+        let joined = |sound: &Soundtrack| {
+            settings
+                .args_with_soundtrack(Path::new("out.mp4"), Some(sound))
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let later = joined(&Soundtrack { path: "song.wav".into(), start: 2.5 });
+        assert!(later.contains("-i pipe:0 -ss 2.5 -i song.wav -map 0:v:0 -map 1:a:0"), "{later}");
+        assert!(later.contains("-c:a aac") && later.contains("-af apad -shortest"), "{later}");
+        assert!(later.ends_with("out.mp4"));
+        assert!(!joined(&Soundtrack::new("song.wav")).contains("-ss"));
+        assert_eq!(
+            settings.args_with_soundtrack(Path::new("a.mp4"), None),
+            settings.args(Path::new("a.mp4"))
+        );
+    }
+
+    #[test]
+    fn a_soundtrack_must_exist_and_start_at_a_time() {
+        let missing = Soundtrack::new("no/such/sound.wav").validate().expect_err("missing");
+        assert!(missing.to_string().contains("sound.wav"), "{missing}");
+        let here = Soundtrack { path: "Cargo.toml".into(), start: -1.0 };
+        assert!(here.validate().expect_err("negative").to_string().contains("-1"));
+        assert!(Soundtrack { start: f64::NAN, ..here.clone() }.validate().is_err());
+        assert!(Soundtrack { start: 3.0, ..here }.validate().is_ok());
     }
 
     #[test]
