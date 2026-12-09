@@ -98,6 +98,8 @@ fn film(s: &mut Scene) -> Cast {
     s.set_background(ink);
     // A 180 degree shutter: the run, the jump and the throw smear as film would.
     s.set_motion_blur(0.5, 8);
+    // Real recordings cut to these beats: see audio/SOUND_BRIEF.md.
+    s.set_soundtrack("audio/soundtrack.m4a");
 
     // The world: the set, the rival's kite in front of it, Kin, and Kin's kite in front.
     // The camera comes after it, so the titles and the scrim inside it draw on top.
@@ -389,6 +391,32 @@ mod tests {
     fn the_beats_are_in_order() {
         let beats = [T_THROW, T_LAUNCH, T_RIVAL, T_CUT, T_NIGHT, T_TITLES, T_END];
         assert!(beats.windows(2).all(|w| w[0] < w[1]));
+    }
+
+    #[test]
+    fn the_soundtrack_ships_with_the_scene() {
+        let path = build().soundtrack.expect("a soundtrack");
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+        assert!(file.is_file(), "{} is missing", file.display());
+    }
+
+    #[test]
+    fn the_sound_was_cut_to_these_beats() {
+        // The soundtrack is placed on audio/cues.json; retiming a beat means recutting it.
+        let cues = include_str!("../audio/cues.json");
+        let beats = [
+            ("throw", T_THROW),
+            ("launch", T_LAUNCH),
+            ("rival", T_RIVAL),
+            ("cut", T_CUT),
+            ("night", T_NIGHT),
+            ("titles", T_TITLES),
+            ("end", T_END),
+        ];
+        for (name, t) in beats {
+            let frame = format!("\"{name}\": {}", (t * 60.0).round());
+            assert!(cues.contains(&frame), "audio/cues.json has no {frame}");
+        }
     }
 
     /// The film built with the parts it animates.
