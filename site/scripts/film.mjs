@@ -26,11 +26,12 @@ mkdirSync(film, { recursive: true });
 run("cargo", ["run", "--release", "-p", "kinetic-cli", "--", "render", "scenes/kin-film", "-o", master]);
 
 // Flat paper colours compress well with x264's animation tuning; faststart puts the index
-// first so the browser can begin playing before the whole file arrives.
+// first so the browser can begin playing before the whole file arrives. The soundtrack is
+// copied as it is: the render already encoded it to AAC.
 run("ffmpeg", [
   "-v", "error", "-y", "-i", master,
   "-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", "23",
-  "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an",
+  "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "copy",
   join(film, "kin-film.mp4"),
 ]);
 run("ffmpeg", [

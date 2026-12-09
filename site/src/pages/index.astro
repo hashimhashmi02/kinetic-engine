@@ -172,7 +172,7 @@ const grain =
 
       <section id="film" class="film" aria-labelledby="film-title">
         <h2 id="film-title">Kin's First Kite</h2>
-        <p class="lede">Forty-one seconds on a rooftop in the old city, from dusk into night. The set, Kin, the kites and the titles are all scene code, rendered to MP4 by Kinetic.</p>
+        <p class="lede">Forty-one seconds on a rooftop in the old city, from dusk into night. The set, Kin, the kites and the titles are all scene code, rendered to MP4 by Kinetic. The sound is real recordings, cut to the beats in that code.</p>
         <figure>
           <div class="screen">
             <video controls preload="none" playsinline width="1280" height="720" poster={`${film}.webp`}>
@@ -182,7 +182,7 @@ const grain =
           </div>
           <figcaption>
             <code>cargo run -p kinetic-cli -- render scenes/kin-film</code>
-            <span>2,491 frames at 1280 × 720 and 60 fps, with motion blur</span>
+            <span>2,491 frames at 1280 × 720 and 60 fps, with motion blur and sound (<a href={`${repo}/blob/main/scenes/kin-film/audio/CREDITS.md`}>credits</a>)</span>
           </figcaption>
         </figure>
       </section>
