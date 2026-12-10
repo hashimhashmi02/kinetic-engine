@@ -192,6 +192,8 @@ Built in M3. A scene is a crate whose library is a `cdylib` (plus `rlib`, so its
 
 Record choices here as they are made, newest first, one line each with the reason.
 
+- The preview's sound follows the playhead, never the other way round: the playhead stays the one clock that decides what is drawn, and the audio callback (cpal, on the output device's own clock) is moved to it whenever they drift more than 80 ms apart per 1x of speed, fading in after each move. Sound is decoded with the same ffmpeg that mixes it into videos, so the preview hears what an export writes.
+
 - Sound is not part of evaluation: a scene names one finished soundtrack file (`Scene::set_soundtrack`, a path relative to its crate) that plays from time 0, and `kinetic render` mixes it into the video with ffmpeg. Frames stay a pure function of time, the timeline stays plain data, and the sound is cut to the picture's timing in an audio tool rather than placed by scene code. The field is optional in the wire format, so scenes built before it still load.
 
 - A scene made by `kinetic new` outside a checkout depends on `kinetic-core` from GitHub at the tag of the binary's own version (`v1.0.0`), not the default branch: a released binary then always builds scenes against the timeline format and library ABI it reads, however far `main` has moved.

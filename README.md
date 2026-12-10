@@ -222,7 +222,7 @@ fn scene(s: &mut Scene) {
 }
 ```
 
-A `--range` render hears its own stretch of the sound. `--audio <file>` uses another file, `--no-audio` makes a silent video, and PNG frames never have sound. The soundtrack is never read while the timeline is evaluated, so the sound is cut to the picture, not the other way round. *Kin's First Kite* is scored this way from real, licensed recordings: see [its sound brief](scenes/kin-film/audio/SOUND_BRIEF.md) and [credits](scenes/kin-film/audio/CREDITS.md).
+A `--range` render hears its own stretch of the sound. `--audio <file>` uses another file, `--no-audio` makes a silent video, and PNG frames never have sound. The preview plays the soundtrack with the playhead (M or the Sound toggle mutes it), and the editor's video exports carry it too. The soundtrack is never read while the timeline is evaluated, so the sound is cut to the picture, not the other way round. *Kin's First Kite* is scored this way from real, licensed recordings: see [its sound brief](scenes/kin-film/audio/SOUND_BRIEF.md) and [credits](scenes/kin-film/audio/CREDITS.md).
 
 ## Examples
 

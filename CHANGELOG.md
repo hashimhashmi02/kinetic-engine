@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The preview plays a scene's soundtrack in time with the playhead, at any speed, fading in and out so seeks and loops never click. A Sound toggle (or M) mutes it, and the choice is remembered. On Linux, building now needs the ALSA headers (`libasound2-dev`).
+- The editor's export dialog puts the soundtrack under videos, as `kinetic render` does; a Sound checkbox leaves it out.
+- `kinetic-export` gains `decode_audio` and `Samples`, which read any sound ffmpeg opens as stereo samples at a chosen rate.
+
 ## 1.1.0
 
 - Scenes can name a soundtrack with `Scene::set_soundtrack`, a path relative to the scene crate. `kinetic render` mixes it into videos as AAC, cut or padded to the frames, and a `--range` render hears its own stretch. `--audio <file>` replaces it and `--no-audio` leaves the video silent. The timeline format gains an optional `soundtrack` field; older timelines still load.
