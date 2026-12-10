@@ -7,7 +7,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use kinetic_export::{ffmpeg_program, Encoder, ExportError, Soundtrack, VideoSettings};
+use kinetic_export::{
+    decode_audio, ffmpeg_program, Encoder, ExportError, Soundtrack, VideoSettings,
+};
 
 fn have_ffmpeg() -> bool {
     let works = |program: &std::ffi::OsStr| {
@@ -217,4 +219,48 @@ fn a_frame_of_the_wrong_size_is_refused() {
     assert!(error.to_string().contains("4096"), "{error}");
     // Dropping the unfinished encoder stops ffmpeg instead of leaving it waiting.
     drop(encoder);
+}
+
+#[test]
+fn a_sound_file_decodes_to_stereo_samples_at_the_rate_asked_for() {
+    if !have_ffmpeg() {
+        return;
+    }
+    let sound = decode_audio(&tone(), 48_000).expect("decode the tone");
+    assert_eq!(sound.rate, 48_000);
+    assert_eq!(sound.frames(), 3 * 48_000, "three seconds");
+    let (left, right): (Vec<f32>, Vec<f32>) =
+        sound.stereo.as_chunks::<2>().0.iter().map(|f| (f[0], f[1])).unzip();
+    assert_eq!(left, right, "a mono file plays on both sides");
+    let rms = (left.iter().map(|s| s * s).sum::<f32>() / left.len() as f32).sqrt();
+    assert!((rms - 0.088).abs() < 0.005, "an eighth of full scale on each side, not RMS {rms}");
+
+    let at_8k = decode_audio(&tone(), 8_000).expect("decode at 8 kHz");
+    assert_eq!(at_8k.frames(), 3 * 8_000, "ffmpeg resamples");
+
+    // Six channels, each its own tone: ffmpeg mixes them down to two.
+    let surround = out_dir().join("surround.wav");
+    let made = Command::new(ffmpeg_program())
+        .args(["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1"])
+        .args(["-af", "pan=5.1|c0=c0|c1=c0|c2=c0|c3=c0|c4=c0|c5=c0"])
+        .arg(&surround)
+        .status()
+        .expect("run ffmpeg");
+    assert!(made.success());
+    let mixed = decode_audio(&surround, 48_000).expect("decode 5.1");
+    assert_eq!(mixed.frames(), 48_000);
+    assert!(mixed.stereo.iter().any(|s| s.abs() > 0.05), "the mix down has sound");
+}
+
+#[test]
+fn a_file_without_sound_fails_with_what_ffmpeg_said() {
+    if !have_ffmpeg() {
+        return;
+    }
+    let path = out_dir().join("not-sound.txt");
+    std::fs::write(&path, "no sound here").expect("write the file");
+    match decode_audio(&path, 48_000) {
+        Err(ExportError::Ffmpeg(why)) => assert!(why.contains("not-sound.txt"), "{why}"),
+        other => panic!("expected an ffmpeg error, got {other:?}"),
+    }
 }

@@ -5,6 +5,7 @@
 
 #![warn(missing_docs)]
 
+mod decode;
 mod export;
 mod ffmpeg;
 mod frames;
@@ -18,6 +19,7 @@ use std::path::{Path, PathBuf};
 
 use kinetic_render::RenderError;
 
+pub use decode::{decode_audio, Samples, SAMPLE_RATES};
 pub use export::{Bench, Export};
 pub use ffmpeg::{ffmpeg_program, Encoder, Soundtrack, VideoSettings};
 pub use frames::{FrameTime, Frames};

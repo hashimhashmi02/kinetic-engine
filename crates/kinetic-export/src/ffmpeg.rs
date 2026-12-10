@@ -309,7 +309,7 @@ fn drain(mut pipe: impl Read) -> Vec<u8> {
     bytes
 }
 
-fn failure_message(what: &str, log: &str) -> String {
+pub(crate) fn failure_message(what: &str, log: &str) -> String {
     let log = log.trim();
     if log.is_empty() {
         what.to_owned()
