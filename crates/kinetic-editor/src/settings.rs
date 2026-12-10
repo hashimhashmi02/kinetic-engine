@@ -37,6 +37,8 @@ pub struct Settings {
     pub timeline_height: Option<f32>,
     /// Whether the title-safe and action-safe guides were drawn.
     pub guides: bool,
+    /// Whether the scene's soundtrack was muted.
+    pub muted: bool,
     /// The scene crate opened last, as an absolute path.
     pub last_scene: Option<PathBuf>,
 }
@@ -133,6 +135,7 @@ mod tests {
             inspector_width: Some(320.0),
             timeline_height: Some(260.0),
             guides: true,
+            muted: true,
             last_scene: Some(PathBuf::from("/work/scenes/hello")),
         };
         settings.save_to(&file).expect("save");

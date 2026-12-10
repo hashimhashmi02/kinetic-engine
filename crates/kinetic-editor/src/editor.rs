@@ -72,6 +72,8 @@ pub(crate) struct Editor {
     pub timeline_height: f32,
     /// Where the viewport was laid out in the last frame, in points.
     pub viewport: egui::Rect,
+    /// Whether the soundtrack is muted.
+    pub muted: bool,
     /// Whether the soundtrack can be heard, as the window's sound reports it.
     pub sound: SoundState,
 }
@@ -92,6 +94,7 @@ impl Editor {
             inspector_width: 280.0,
             timeline_height: 220.0,
             viewport: egui::Rect::NOTHING,
+            muted: false,
             sound: SoundState::Silent,
         }
     }
@@ -109,6 +112,7 @@ impl Editor {
         self.inspector_width = settings.inspector_width.unwrap_or(self.inspector_width);
         self.timeline_height = settings.timeline_height.unwrap_or(self.timeline_height);
         self.guides = settings.guides;
+        self.muted = settings.muted;
     }
 
     /// Puts the panel sizes and guides into `settings`, to be saved.
@@ -116,6 +120,7 @@ impl Editor {
         settings.inspector_width = Some(self.inspector_width);
         settings.timeline_height = Some(self.timeline_height);
         settings.guides = self.guides;
+        settings.muted = self.muted;
     }
 
     /// Whether something on screen changes by itself and needs frames even when paused.
@@ -208,8 +213,8 @@ impl Editor {
     /// presses a focused button), and not while text is being typed.
     ///
     /// Space plays and pauses, the arrows step one frame (ten with Shift), Home and End
-    /// jump to the ends, L toggles looping, [ and ] change the speed, Escape clears the
-    /// selection, F fits the scene in the viewport, G toggles the safe-area guides and Ctrl+E
+    /// jump to the ends, L toggles looping, [ and ] change the speed, M mutes the soundtrack,
+    /// Escape clears the selection, F fits the scene in the viewport, G toggles the safe-area guides and Ctrl+E
     /// opens the export dialog.
     fn shortcuts(&mut self, ctx: &egui::Context) {
         if ctx.egui_wants_keyboard_input() {
@@ -263,6 +268,9 @@ impl Editor {
             if i.consume_key(Modifiers::NONE, Key::G) {
                 self.guides = !self.guides;
             }
+            if i.consume_key(Modifiers::NONE, Key::M) {
+                self.muted = !self.muted;
+            }
         });
     }
 
@@ -302,6 +310,9 @@ impl Editor {
                 })
                 .response
                 .on_hover_text("Playback speed ([ and ])");
+            if self.timeline.as_ref().is_some_and(|t| t.soundtrack.is_some()) {
+                sound_toggle(ui, &mut self.muted, &self.sound);
+            }
             ui.monospace(format!(
                 "{:6.2} / {:.2} s  frame {}",
                 t.time,
@@ -552,6 +563,24 @@ impl Editor {
     }
 }
 
+/// The Sound toggle, on unless muted. When the soundtrack cannot play, it says why.
+fn sound_toggle(ui: &mut egui::Ui, muted: &mut bool, state: &SoundState) {
+    let mut on = !*muted;
+    let (text, hint) = match state {
+        SoundState::Failed(why) => (
+            egui::RichText::new("Sound").color(ui.visuals().error_fg_color),
+            format!("The soundtrack cannot play: {why}"),
+        ),
+        SoundState::Loading => (egui::RichText::new("Sound"), "Loading the soundtrack".to_owned()),
+        SoundState::Ready | SoundState::Silent => {
+            (egui::RichText::new("Sound"), "Hear the soundtrack (M)".to_owned())
+        }
+    };
+    if ui.toggle_value(&mut on, text).on_hover_text(hint).changed() {
+        *muted = !on;
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -718,6 +747,29 @@ pub(crate) mod tests {
         harness.key_press(egui::Key::Space);
         harness.run();
         assert!(harness.state().transport.playing, "Space plays again");
+    }
+
+    #[test]
+    fn the_sound_toggle_shows_for_scenes_with_sound_and_m_mutes_it() {
+        let silent = harness(Editor::new(Some(timeline()), Status::Ready));
+        assert!(silent.query_by_label("Sound").is_none(), "a silent scene has no toggle");
+
+        let mut tl = timeline();
+        tl.soundtrack = Some("audio/theme.wav".into());
+        let mut editor = Editor::new(Some(tl), Status::Ready);
+        editor.sound = SoundState::Ready;
+        let mut harness = harness(editor);
+        harness.get_by_label("Sound").click();
+        harness.run();
+        assert!(harness.state().muted, "clicking turns the sound off");
+        harness.key_press(egui::Key::M);
+        harness.run();
+        assert!(!harness.state().muted, "M turns it back on");
+
+        let mut saved = Settings::default();
+        harness.state_mut().muted = true;
+        harness.state().remember(&mut saved);
+        assert!(saved.muted, "muting is remembered");
     }
 
     #[test]

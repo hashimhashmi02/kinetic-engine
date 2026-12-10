@@ -282,7 +282,7 @@ impl Sound {
     }
 
     /// Picks up a finished decode, then follows the playhead.
-    pub fn update(&mut self, time: f64, playing: bool, speed: f64) {
+    pub fn update(&mut self, time: f64, playing: bool, speed: f64, muted: bool) {
         if let Some(pending) = &self.pending {
             let done = match pending.try_recv() {
                 Ok(Ok(samples)) => Some(Ok(samples)),
@@ -306,7 +306,7 @@ impl Sound {
             }
         }
         if let Some(Ok(player)) = &self.player {
-            player.follow(time, playing, speed, true);
+            player.follow(time, playing, speed, !muted);
         }
     }
 
@@ -414,7 +414,7 @@ mod tests {
     fn a_scene_without_sound_needs_no_output() {
         let mut sound = Sound::default();
         sound.want(None);
-        sound.update(0.0, true, 1.0);
+        sound.update(0.0, true, 1.0, false);
         assert_eq!(sound.state, SoundState::Silent);
         assert!(sound.player.is_none(), "no output is opened for a silent scene");
     }

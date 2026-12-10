@@ -181,7 +181,7 @@ impl ApplicationHandler<ReloadEvent> for App {
             WindowEvent::RedrawRequested => {
                 self.editor.transport.tick();
                 let t = &self.editor.transport;
-                self.sound.update(t.time, t.playing, t.speed);
+                self.sound.update(t.time, t.playing, t.speed, self.editor.muted);
                 if self.editor.sound != self.sound.state {
                     self.editor.sound = self.sound.state.clone();
                 }
