@@ -10,6 +10,7 @@ mod export_job;
 mod icons;
 mod inspector;
 pub mod settings;
+mod sound;
 mod tracks;
 mod transport;
 mod viewport;

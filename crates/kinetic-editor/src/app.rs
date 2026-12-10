@@ -17,6 +17,7 @@ use winit::window::{Window, WindowId};
 
 use crate::editor::{Editor, Status};
 use crate::settings::{Settings, WindowPlace};
+use crate::sound::Sound;
 use crate::viewport::SceneTexture;
 use crate::EditorError;
 
@@ -42,6 +43,19 @@ struct App {
     error: Option<EditorError>,
     /// Kept alive so the scene keeps being watched; dropped when the window closes.
     _reloader: Option<Reloader>,
+    /// The scene's soundtrack, played with the playhead.
+    sound: Sound,
+    /// The scene crate's folder, which its soundtrack path is relative to.
+    scene_dir: PathBuf,
+}
+
+impl App {
+    /// Asks for the soundtrack the current timeline names, if any.
+    fn load_sound(&mut self) {
+        let path = self.editor.timeline.as_ref().and_then(|t| t.soundtrack.as_ref());
+        self.sound.want(path.map(|p| self.scene_dir.join(p)));
+        self.editor.sound = self.sound.state.clone();
+    }
 }
 
 impl View {
@@ -166,6 +180,11 @@ impl ApplicationHandler<ReloadEvent> for App {
             }
             WindowEvent::RedrawRequested => {
                 self.editor.transport.tick();
+                let t = &self.editor.transport;
+                self.sound.update(t.time, t.playing, t.speed);
+                if self.editor.sound != self.sound.state {
+                    self.editor.sound = self.sound.state.clone();
+                }
                 let again = view.redraw(&mut self.editor);
                 if again || self.editor.transport.playing || self.editor.animating() {
                     view.window.request_redraw();
@@ -182,6 +201,7 @@ impl ApplicationHandler<ReloadEvent> for App {
             ReloadEvent::Loaded { timeline, took } => {
                 eprintln!("kinetic: scene loaded in {:.2} s", took.as_secs_f64());
                 self.editor.load(*timeline);
+                self.load_sound();
                 self.editor.status = Status::Reloaded { took, at: Instant::now() };
             }
             ReloadEvent::Failed(text) => {
@@ -311,7 +331,7 @@ pub fn run(timeline: Timeline) -> Result<(), EditorError> {
     let settings = Settings::load();
     let mut editor = Editor::new(Some(timeline), Status::Ready);
     editor.restore(&settings);
-    let app = App {
+    let mut app = App {
         instance: instance(&event_loop),
         title: "Kinetic".into(),
         editor,
@@ -319,7 +339,11 @@ pub fn run(timeline: Timeline) -> Result<(), EditorError> {
         view: None,
         error: None,
         _reloader: None,
+        sound: Sound::default(),
+        // Without a scene crate, a soundtrack path is read from the current folder.
+        scene_dir: PathBuf::new(),
     };
+    app.load_sound();
     drive(event_loop, app)
 }
 
@@ -358,6 +382,8 @@ pub fn run_scene(dir: &Path) -> Result<(), EditorError> {
         view: None,
         error: None,
         _reloader: Some(reloader),
+        sound: Sound::default(),
+        scene_dir: dir.to_path_buf(),
     };
     drive(event_loop, app)
 }

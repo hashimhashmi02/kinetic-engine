@@ -8,7 +8,7 @@ A native, GPU-accelerated motion engine. Write animations in Rust, watch them re
 
 ## Quickstart
 
-You need stable Rust, a GPU with Vulkan, Metal or DirectX 12, and `ffmpeg` on `PATH` for video.
+You need stable Rust, a GPU with Vulkan, Metal or DirectX 12, and `ffmpeg` on `PATH` for video and sound. On Linux, building also needs the ALSA headers (`libasound2-dev` on Debian and Ubuntu, `alsa-lib-devel` on Fedora).
 
 ```bash
 git clone https://github.com/hashimhashmi02/kinetic-engine

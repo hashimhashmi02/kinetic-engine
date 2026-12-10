@@ -13,6 +13,7 @@ use crate::export_dialog::ExportDialog;
 use crate::icons::{self, Icon};
 use crate::inspector;
 use crate::settings::Settings;
+use crate::sound::SoundState;
 use crate::tracks::{self, TrackView};
 use crate::transport::{Transport, SPEEDS, STEP_FPS};
 
@@ -71,6 +72,8 @@ pub(crate) struct Editor {
     pub timeline_height: f32,
     /// Where the viewport was laid out in the last frame, in points.
     pub viewport: egui::Rect,
+    /// Whether the soundtrack can be heard, as the window's sound reports it.
+    pub sound: SoundState,
 }
 
 impl Editor {
@@ -89,6 +92,7 @@ impl Editor {
             inspector_width: 280.0,
             timeline_height: 220.0,
             viewport: egui::Rect::NOTHING,
+            sound: SoundState::Silent,
         }
     }
 
@@ -116,7 +120,7 @@ impl Editor {
 
     /// Whether something on screen changes by itself and needs frames even when paused.
     pub fn animating(&self) -> bool {
-        self.status.animating() || self.export.busy()
+        self.status.animating() || self.export.busy() || self.sound == SoundState::Loading
     }
 
     /// A new version of the timeline arrived: keep the playhead where it was.

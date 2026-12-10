@@ -53,6 +53,10 @@ jobs:
             echo "::error::$TAG does not match the workspace version $version"
             exit 1
           fi
+      # The editor plays sound through ALSA on Linux; cpal builds against its headers.
+      - name: Install ALSA headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - name: Build
         run: cargo build --release --locked -p kinetic-cli --target ${{ matrix.target }}
       - name: Package

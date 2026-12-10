@@ -28,9 +28,12 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       # Render tests draw on a software Vulkan adapter (lavapipe), so they need no GPU;
-      # export tests encode with ffmpeg and must not skip here.
-      - name: Install lavapipe and ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers libvulkan1 ffmpeg
+      # export tests encode with ffmpeg and must not skip here. The editor plays sound
+      # through ALSA, whose headers cpal builds against.
+      - name: Install lavapipe, ffmpeg and ALSA headers
+        run: >-
+          sudo apt-get update && sudo apt-get install -y
+          mesa-vulkan-drivers libvulkan1 ffmpeg libasound2-dev
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
