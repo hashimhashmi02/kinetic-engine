@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use kinetic_core::{DVec2, Timeline};
-use kinetic_export::{progress_line, AdapterChoice, Target, VideoSettings};
+use kinetic_export::{progress_line, AdapterChoice, Soundtrack, Target, VideoSettings};
 
 use crate::export_job::{ExportJob, ExportSettings, JobState};
 
@@ -27,6 +27,10 @@ pub(crate) struct ExportDialog {
     pub fps: f64,
     pub crf: u8,
     pub span: Span,
+    /// Whether a video carries the scene's soundtrack, when it has one.
+    pub sound: bool,
+    /// The scene crate's folder, which a soundtrack path is relative to.
+    pub scene_dir: PathBuf,
     /// The adapter exports render on; tests ask for the software one.
     pub adapter: AdapterChoice,
     pub job: Option<ExportJob>,
@@ -47,6 +51,8 @@ impl ExportDialog {
             fps: 60.0,
             crf: 16,
             span: Span::Whole,
+            sound: true,
+            scene_dir: PathBuf::new(),
             adapter: AdapterChoice::from_env(),
             job: None,
         }
@@ -65,8 +71,8 @@ impl ExportDialog {
         self.job.as_ref().is_some_and(|job| !job.state().finished())
     }
 
-    /// The settings as they stand, with the playhead at `playhead`.
-    pub fn settings(&self, playhead: f64) -> ExportSettings {
+    /// The settings for exporting `timeline` as they stand, with the playhead at `playhead`.
+    pub fn settings(&self, timeline: &Timeline, playhead: f64) -> ExportSettings {
         let target = if self.video {
             Target::Video { path: PathBuf::from(self.video_path.trim()), crf: self.crf }
         } else {
@@ -77,12 +83,23 @@ impl ExportDialog {
             Span::FromPlayhead => Some((playhead, f64::MAX)),
             Span::Between(from, to) => Some((from, to)),
         };
-        ExportSettings { target, width: self.width, height: self.height, fps: self.fps, range }
+        let soundtrack = match &timeline.soundtrack {
+            Some(path) if self.video && self.sound => Some(self.scene_dir.join(path)),
+            _ => None,
+        };
+        ExportSettings {
+            target,
+            width: self.width,
+            height: self.height,
+            fps: self.fps,
+            range,
+            soundtrack,
+        }
     }
 
     /// Why the current settings cannot export from `timeline`, if they cannot.
     pub fn problem(&self, timeline: &Timeline, playhead: f64) -> Option<String> {
-        let settings = self.settings(playhead);
+        let settings = self.settings(timeline, playhead);
         if settings.target.path().as_os_str().is_empty() {
             return Some("Choose where to write.".into());
         }
@@ -96,6 +113,11 @@ impl ExportDialog {
             if let Err(error) = video.validate() {
                 return Some(error.to_string());
             }
+        }
+        if let Some(Err(error)) =
+            settings.soundtrack.as_ref().map(|p| Soundtrack::new(p).validate())
+        {
+            return Some(error.to_string());
         }
         settings.frames(timeline.duration).err().map(|e| e.to_string())
     }
@@ -126,17 +148,19 @@ impl ExportDialog {
 
         let problem = self.problem(timeline, playhead);
         if !running {
-            match (&problem, self.settings(playhead).frames(timeline.duration)) {
+            let settings = self.settings(timeline, playhead);
+            match (&problem, settings.frames(timeline.duration)) {
                 (Some(why), _) => {
                     ui.colored_label(ui.visuals().error_fg_color, why);
                 }
                 (None, Ok(frames)) => {
                     ui.weak(format!(
-                        "{} frames, {} x {}, {:.2} s of video",
+                        "{} frames, {} x {}, {:.2} s of video{}",
                         frames.len(),
                         self.width,
                         self.height,
-                        frames.len() as f64 / self.fps
+                        frames.len() as f64 / self.fps,
+                        if settings.soundtrack.is_some() { " with sound" } else { "" }
                     ));
                 }
                 (None, Err(_)) => {}
@@ -181,7 +205,7 @@ impl ExportDialog {
                 }
             } else if ui.add_enabled(problem.is_none(), egui::Button::new("Start export")).clicked()
             {
-                let settings = self.settings(playhead);
+                let settings = self.settings(timeline, playhead);
                 self.job = Some(ExportJob::start(timeline.clone(), settings, self.adapter));
             }
         });
@@ -243,6 +267,14 @@ impl ExportDialog {
                 .labelled_by(rate_label.id);
             ui.end_row();
 
+            if let Some(path) = timeline.soundtrack.as_ref().filter(|_| self.video) {
+                ui.label("Sound");
+                ui.checkbox(&mut self.sound, path.as_str()).on_hover_text(
+                    "The scene's soundtrack, from the moment the first exported frame shows",
+                );
+                ui.end_row();
+            }
+
             if self.video {
                 ui.label("Quality");
                 ui.add(egui::Slider::new(&mut self.crf, 0..=51).text("crf")).on_hover_text(
@@ -296,21 +328,53 @@ fn even_size(scene: DVec2) -> (u32, u32) {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
     use crate::editor::tests::timeline;
 
     #[test]
     fn settings_follow_the_fields() {
+        let tl = timeline();
         let mut dialog = ExportDialog::new("hello");
         assert_eq!(
-            dialog.settings(0.0).target,
+            dialog.settings(&tl, 0.0).target,
             Target::Video { path: "out/hello.mp4".into(), crf: 16 }
         );
         dialog.video = false;
         dialog.span = Span::FromPlayhead;
-        let settings = dialog.settings(1.5);
+        let settings = dialog.settings(&tl, 1.5);
         assert_eq!(settings.target, Target::Frames("out/hello".into()));
         assert_eq!(settings.range, Some((1.5, f64::MAX)));
+    }
+
+    #[test]
+    fn videos_carry_the_scene_soundtrack_unless_turned_off() {
+        let mut tl = timeline();
+        let mut dialog = ExportDialog::new("hello");
+        dialog.scene_dir = PathBuf::from("scenes/hello");
+        assert_eq!(dialog.settings(&tl, 0.0).soundtrack, None, "the scene has no sound");
+
+        tl.soundtrack = Some("audio/theme.wav".into());
+        let path = Path::new("scenes/hello").join("audio/theme.wav");
+        assert_eq!(dialog.settings(&tl, 0.0).soundtrack, Some(path));
+        dialog.sound = false;
+        assert_eq!(dialog.settings(&tl, 0.0).soundtrack, None, "turned off");
+        dialog.sound = true;
+        dialog.video = false;
+        assert_eq!(dialog.settings(&tl, 0.0).soundtrack, None, "PNG frames have no sound");
+    }
+
+    #[test]
+    fn a_missing_soundtrack_is_named_before_anything_starts() {
+        let mut tl = timeline();
+        tl.soundtrack = Some("audio/missing.wav".into());
+        let mut dialog = ExportDialog::new("hello");
+        dialog.scene_dir = std::env::temp_dir().join("kinetic-no-such-scene");
+        let problem = dialog.problem(&tl, 0.0).unwrap_or_default();
+        assert!(problem.contains("missing.wav") && problem.contains("not a file"), "{problem}");
+        dialog.sound = false;
+        assert_eq!(dialog.problem(&tl, 0.0), None, "a silent video needs no soundtrack");
     }
 
     #[test]

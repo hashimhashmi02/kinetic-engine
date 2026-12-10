@@ -1,13 +1,14 @@
 //! An export running on its own thread, so the editor stays responsive: it renders with
 //! its own GPU device through `kinetic-export`, reports progress and can be cancelled.
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use kinetic_core::Timeline;
-use kinetic_export::{AdapterChoice, Export, ExportError, Frames, Gpu, Target, Writer};
+use kinetic_export::{AdapterChoice, Export, ExportError, Frames, Gpu, Soundtrack, Target, Writer};
 
 /// What to export.
 #[derive(Debug, Clone, PartialEq)]
@@ -18,6 +19,8 @@ pub(crate) struct ExportSettings {
     pub fps: f64,
     /// Seconds from and to, both included; the whole timeline when `None`.
     pub range: Option<(f64, f64)>,
+    /// The sound file to put under a video, played from the moment its first frame shows.
+    pub soundtrack: Option<PathBuf>,
 }
 
 impl ExportSettings {
@@ -132,7 +135,14 @@ fn run(
     let frames = settings.frames(timeline.duration)?;
     let export = Export::new(timeline, frames, settings.width, settings.height)?;
     let gpu = Gpu::headless(adapter)?;
-    let mut writer = Writer::open(&settings.target, settings.width, settings.height, settings.fps)?;
+    // A range export hears the same stretch of the sound as it shows of the picture.
+    let sound = settings
+        .soundtrack
+        .as_ref()
+        .map(|path| Soundtrack { path: path.clone(), start: frames.time(frames.first()) });
+    let (width, height, fps) = (settings.width, settings.height, settings.fps);
+    let mut writer =
+        Writer::open_with_soundtrack(&settings.target, width, height, fps, sound.as_ref())?;
     let total = frames.len();
     let mut done = 0;
     set(JobState::Running { done, total, elapsed: started.elapsed() });
@@ -181,6 +191,7 @@ mod tests {
             height: 36,
             fps: 10.0,
             range: Some((0.5, 1.0)),
+            soundtrack: None,
         };
         let job = ExportJob::start(timeline(), settings, AdapterChoice::Software);
         match wait(&job) {
@@ -188,6 +199,71 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert!(dir.join("frame_00005.png").is_file() && dir.join("frame_00010.png").is_file());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Whether ffmpeg and ffprobe run; CI sets `KINETIC_REQUIRE_FFMPEG=1` so they must.
+    fn have_ffmpeg() -> bool {
+        let works = |program: &str| {
+            std::process::Command::new(program)
+                .arg("-version")
+                .output()
+                .is_ok_and(|o| o.status.success())
+        };
+        let found = works("ffmpeg") && works("ffprobe");
+        if !found {
+            assert!(
+                std::env::var("KINETIC_REQUIRE_FFMPEG").as_deref() != Ok("1"),
+                "ffmpeg or ffprobe is missing and KINETIC_REQUIRE_FFMPEG=1"
+            );
+            eprintln!("SKIPPED: ffmpeg or ffprobe not found");
+        }
+        found
+    }
+
+    #[test]
+    fn a_video_carries_the_soundtrack_from_its_first_frame() {
+        if !have_ffmpeg() {
+            return;
+        }
+        let _turn = gpu_turn();
+        let dir = out("sound");
+        std::fs::create_dir_all(&dir).expect("output folder");
+        let tone = dir.join("tone.wav");
+        let made = std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3"])
+            .arg(&tone)
+            .status()
+            .expect("run ffmpeg");
+        assert!(made.success());
+        let video = dir.join("sound.mp4");
+        let settings = ExportSettings {
+            target: Target::Video { path: video.clone(), crf: 30 },
+            width: 64,
+            height: 36,
+            fps: 10.0,
+            range: Some((0.5, 2.0)),
+            soundtrack: Some(tone),
+        };
+        let job = ExportJob::start(timeline(), settings, AdapterChoice::Software);
+        match wait(&job) {
+            JobState::Done { frames, .. } => assert_eq!(frames, 16),
+            other => panic!("{other:?}"),
+        }
+        let probe = std::process::Command::new("ffprobe")
+            .args(["-v", "error", "-select_streams", "a:0", "-show_entries"])
+            .args(["stream=codec_name,duration", "-of", "default=nw=1"])
+            .arg(&video)
+            .output()
+            .expect("run ffprobe");
+        let report = String::from_utf8_lossy(&probe.stdout);
+        assert!(report.contains("codec_name=aac"), "{report}");
+        let seconds: f64 = report
+            .lines()
+            .find_map(|l| l.strip_prefix("duration="))
+            .and_then(|d| d.parse().ok())
+            .unwrap_or_default();
+        assert!((seconds - 1.6).abs() < 0.05, "16 frames of sound, not {seconds} s");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -200,6 +276,7 @@ mod tests {
             height: 36,
             fps: 30.0,
             range: None,
+            soundtrack: None,
         };
         let job = ExportJob::start(timeline(), settings, AdapterChoice::Software);
         match wait(&job) {
@@ -218,6 +295,7 @@ mod tests {
             height: 180,
             fps: 1000.0,
             range: None,
+            soundtrack: None,
         };
         let job = ExportJob::start(timeline(), settings, AdapterChoice::Software);
         job.cancel();

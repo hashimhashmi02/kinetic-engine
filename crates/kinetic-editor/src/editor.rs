@@ -1,6 +1,7 @@
 //! The editor's state and its user interface, free of any window or GPU so it can be driven
 //! in tests: a viewport in the middle, the timeline below it and the inspector beside it.
 
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use kinetic_core::color::palette;
@@ -91,9 +92,11 @@ impl Editor {
         }
     }
 
-    /// Names the scene, which names the files an export writes by default.
-    pub fn named(mut self, name: &str) -> Self {
+    /// Names the scene, which names the files an export writes by default, and gives the
+    /// folder of its crate, which its soundtrack is read from.
+    pub fn named(mut self, name: &str, dir: &Path) -> Self {
         self.export = ExportDialog::new(name);
+        self.export.scene_dir = dir.to_path_buf();
         self
     }
 
@@ -855,7 +858,8 @@ pub(crate) mod tests {
         let _turn = gpu_turn();
         let dir = std::env::temp_dir().join(format!("kinetic-dialog-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let mut harness = harness(Editor::new(Some(timeline()), Status::Ready).named("slide"));
+        let mut harness =
+            harness(Editor::new(Some(timeline()), Status::Ready).named("slide", Path::new("")));
         harness.get_by_label("Export…").click();
         harness.run();
         assert!(harness.state().export.open);

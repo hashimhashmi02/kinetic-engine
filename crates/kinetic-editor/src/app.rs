@@ -348,7 +348,7 @@ pub fn run_scene(dir: &Path) -> Result<(), EditorError> {
         PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
     });
     settings.save();
-    let mut editor = Editor::new(None, Status::Building).named(&name);
+    let mut editor = Editor::new(None, Status::Building).named(&name, dir);
     editor.restore(&settings);
     let app = App {
         instance: instance(&event_loop),
