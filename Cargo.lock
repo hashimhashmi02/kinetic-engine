@@ -653,7 +653,7 @@ dependencies = [
 
 [[package]]
 name = "effects"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "kinetic-core",
 ]
@@ -1122,7 +1122,7 @@ dependencies = [
 
 [[package]]
 name = "hello"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "kinetic-core",
 ]
@@ -1402,7 +1402,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "kin"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "kin-rig",
  "kinetic-core",
@@ -1410,7 +1410,7 @@ dependencies = [
 
 [[package]]
 name = "kin-film"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "kin-rig",
  "kinetic-core",
@@ -1418,14 +1418,14 @@ dependencies = [
 
 [[package]]
 name = "kin-rig"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "kinetic-core",
 ]
 
 [[package]]
 name = "kinetic-cli"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "kinetic-core",
  "kinetic-editor",
@@ -1436,7 +1436,7 @@ dependencies = [
 
 [[package]]
 name = "kinetic-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "base64",
  "glam",
@@ -1449,7 +1449,7 @@ dependencies = [
 
 [[package]]
 name = "kinetic-editor"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "cpal",
  "egui",
@@ -1469,7 +1469,7 @@ dependencies = [
 
 [[package]]
 name = "kinetic-export"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "hello",
  "kinetic-core",
@@ -1482,7 +1482,7 @@ dependencies = [
 
 [[package]]
 name = "kinetic-reload"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "hello",
  "kinetic-core",
@@ -1493,7 +1493,7 @@ dependencies = [
 
 [[package]]
 name = "kinetic-render"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "ab_glyph_rasterizer",
  "bytemuck",
@@ -1508,11 +1508,11 @@ dependencies = [
 
 [[package]]
 name = "kinetic-text"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "kinetic-vector"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "kinetic-core",
  "kurbo",
@@ -1737,7 +1737,7 @@ dependencies = [
 
 [[package]]
 name = "morph"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "kinetic-core",
 ]
@@ -3084,7 +3084,7 @@ dependencies = [
 
 [[package]]
 name = "text"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "kinetic-core",
 ]
@@ -4211,7 +4211,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "xxhash-rust"

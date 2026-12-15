@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 - The preview plays a scene's soundtrack in time with the playhead, at any speed, fading in and out so seeks and loops never click. A Sound toggle (or M) mutes it, and the choice is remembered. On Linux, building now needs the ALSA headers (`libasound2-dev`).
 - The editor's export dialog puts the soundtrack under videos, as `kinetic render` does; a Sound checkbox leaves it out.
