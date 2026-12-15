@@ -76,9 +76,11 @@ fn encodes_a_clip_that_ffprobe_reads_back() {
     }
 }
 
-/// A three-second 440 Hz tone at an eighth of full scale (RMS 0.088), made by ffmpeg.
-fn tone() -> PathBuf {
-    let path = out_dir().join("tone.wav");
+/// A three-second 440 Hz tone at an eighth of full scale (RMS 0.088), made by ffmpeg as
+/// `name`. Tests run in parallel, so each makes its own file rather than rewriting one that
+/// another test is reading.
+fn tone(name: &str) -> PathBuf {
+    let path = out_dir().join(name);
     let made = Command::new(ffmpeg_program())
         .args(["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3"])
         .arg(&path)
@@ -145,12 +147,13 @@ fn a_soundtrack_is_cut_or_padded_to_the_frames() {
     };
 
     // One second of frames over a three-second tone: the tone is cut at one second.
-    let (duration, rms) = encode("tone-cut.mp4", &Soundtrack::new(tone()));
+    let (duration, rms) = encode("tone-cut.mp4", &Soundtrack::new(tone("tone-for-cut.wav")));
     assert!((duration - 1.0).abs() < 0.05, "{duration}");
     assert!(rms[1..9].iter().all(|&r| r > 0.05), "{rms:?}");
 
     // Starting 2.5 s in leaves half a second of tone, then silence to the last frame.
-    let (duration, rms) = encode("tone-pad.mp4", &Soundtrack { path: tone(), start: 2.5 });
+    let (duration, rms) =
+        encode("tone-pad.mp4", &Soundtrack { path: tone("tone-for-pad.wav"), start: 2.5 });
     assert!((duration - 1.0).abs() < 0.05, "{duration}");
     assert!(rms[1..4].iter().all(|&r| r > 0.05), "{rms:?}");
     assert!(rms[6..9].iter().all(|&r| r < 0.005), "{rms:?}");
@@ -226,7 +229,7 @@ fn a_sound_file_decodes_to_stereo_samples_at_the_rate_asked_for() {
     if !have_ffmpeg() {
         return;
     }
-    let sound = decode_audio(&tone(), 48_000).expect("decode the tone");
+    let sound = decode_audio(&tone("tone-to-decode.wav"), 48_000).expect("decode the tone");
     assert_eq!(sound.rate, 48_000);
     assert_eq!(sound.frames(), 3 * 48_000, "three seconds");
     let (left, right): (Vec<f32>, Vec<f32>) =
@@ -235,7 +238,7 @@ fn a_sound_file_decodes_to_stereo_samples_at_the_rate_asked_for() {
     let rms = (left.iter().map(|s| s * s).sum::<f32>() / left.len() as f32).sqrt();
     assert!((rms - 0.088).abs() < 0.005, "an eighth of full scale on each side, not RMS {rms}");
 
-    let at_8k = decode_audio(&tone(), 8_000).expect("decode at 8 kHz");
+    let at_8k = decode_audio(&tone("tone-to-resample.wav"), 8_000).expect("decode at 8 kHz");
     assert_eq!(at_8k.frames(), 3 * 8_000, "ffmpeg resamples");
 
     // Six channels, each its own tone: ffmpeg mixes them down to two.
